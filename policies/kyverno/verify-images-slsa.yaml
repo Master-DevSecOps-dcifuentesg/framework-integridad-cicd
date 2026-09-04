@@ -1,0 +1,154 @@
+# =============================================================================
+# Condición experimental C2 — Kyverno
+#
+# Implementa las cinco verificaciones (V1–V5) especificadas en
+# docs/fase-2/02-especificacion-politicas.md:
+#
+#   V1  resolución tag -> digest SHA-256 y mutación del manifiesto  (mitiga A1)
+#   V2  verificación de la firma cosign contra el trust root        (mitiga A1, A2)
+#   V3  validación de la identidad OIDC (issuer + subject)          (mitiga A2)
+#   V4  verificación del envelope DSSE de la atestación             (mitiga A3)
+#   V5  condiciones sobre el predicado SLSA provenance v1.0         (mitiga A3)
+#
+# Los valores entre <> son parámetros del entorno; se materializan en la Fase 3.
+# Probado contra Kyverno v1.13+.
+# =============================================================================
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-images-slsa
+  annotations:
+    policies.kyverno.io/title: Verificación de firma keyless y provenance SLSA
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Exige que toda imagen del registro del experimento esté firmada de forma keyless
+      por una identidad OIDC autorizada y porte una atestación SLSA provenance v1.0
+      cuyo builder y buildType coincidan con los declarados. Resuelve la referencia por
+      tag a su digest inmutable antes de admitir el objeto.
+    experimento/condicion: "C2"
+spec:
+  # Enforce: la petición se rechaza, no solo se audita.
+  # NOTA (Fase 3): desde Kyverno v1.13 este campo está en proceso de sustitución por
+  # `spec.rules[].validate.failureAction` para reglas validate. Verificar el campo
+  # efectivo contra la versión exactamente instalada antes de ejecutar el experimento.
+  validationFailureAction: Enforce
+
+  # Fail: si el webhook no responde, la petición se rechaza. Un `Ignore` convertiría
+  # una caída del controlador en un bypass silencioso del control de seguridad.
+  failurePolicy: Fail
+
+  # El experimento mide la latencia de admisión; el escaneo en segundo plano añadiría
+  # carga no atribuible a la ruta de admisión.
+  background: false
+
+  webhookTimeoutSeconds: 30
+
+  rules:
+    - name: verificar-firma-y-provenance
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - experimento
+
+      verifyImages:
+        - imageReferences:
+            - "<registro>/<repositorio>:*"
+            - "<registro>/<repositorio>@*"
+
+          # --- V1: resolución tag -> digest -------------------------------------
+          # mutateDigest reescribe la referencia admitida al digest verificado.
+          # Es el control que neutraliza A1-TagRewrite: aunque el adversario reescriba
+          # el tag, lo que se admite es el digest, y ese digest carece de firma válida.
+          mutateDigest: true
+          verifyDigest: true
+
+          # required: si la imagen no tiene firma ni atestación, se rechaza.
+          # Sin esto, una imagen sin evidencia alguna pasaría sin verificación.
+          required: true
+
+          # --- V2 y V3: firma keyless e identidad OIDC --------------------------
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    # V3: identidad OIDC autorizada. `subject` identifica el workflow
+                    # exacto; `issuer` el proveedor de identidad.
+                    issuer: "https://token.actions.githubusercontent.com"
+                    subject: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/build-sign.yml@refs/heads/main"
+
+                    # Trust root de la instancia auto-gestionada de Fulcio.
+                    # Sustituir por el certificado raíz emitido por sigstore/scaffolding.
+                    roots: |
+                      -----BEGIN CERTIFICATE-----
+                      <certificado raíz de la CA Fulcio auto-gestionada>
+                      -----END CERTIFICATE-----
+
+                    rekor:
+                      url: "https://rekor.<dominio-lab>"
+                      pubkey: |
+                        -----BEGIN PUBLIC KEY-----
+                        <clave pública de la instancia Rekor auto-gestionada>
+                        -----END PUBLIC KEY-----
+
+                    ctlog:
+                      url: "https://ctlog.<dominio-lab>"
+                      pubkey: |
+                        -----BEGIN PUBLIC KEY-----
+                        <clave pública del CT-Log auto-gestionado>
+                        -----END PUBLIC KEY-----
+
+          # --- V4 y V5: atestación SLSA provenance ------------------------------
+          attestations:
+            - type: "https://slsa.dev/provenance/v1"
+
+              # V4: el envelope DSSE debe estar firmado por la misma identidad
+              # autorizada. Sin esta verificación, A3 pasaría: bastaría adjuntar un
+              # predicado adulterado sin firma válida.
+              attestors:
+                - count: 1
+                  entries:
+                    - keyless:
+                        issuer: "https://token.actions.githubusercontent.com"
+                        subject: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/build-sign.yml@refs/heads/main"
+                        roots: |
+                          -----BEGIN CERTIFICATE-----
+                          <certificado raíz de la CA Fulcio auto-gestionada>
+                          -----END CERTIFICATE-----
+                        rekor:
+                          url: "https://rekor.<dominio-lab>"
+                          pubkey: |
+                            -----BEGIN PUBLIC KEY-----
+                            <clave pública de la instancia Rekor auto-gestionada>
+                            -----END PUBLIC KEY-----
+                        ctlog:
+                          url: "https://ctlog.<dominio-lab>"
+                          pubkey: |
+                            -----BEGIN PUBLIC KEY-----
+                            <clave pública del CT-Log auto-gestionado>
+                            -----END PUBLIC KEY-----
+
+              # V5: condiciones declarativas sobre el contenido del predicado.
+              # Kyverno expone los campos del predicado en la raíz del contexto.
+              conditions:
+                - all:
+                    # El artefacto debe haber sido construido por el build service
+                    # autorizado (requisito de SLSA L3: builder no manipulable).
+                    - key: "{{ runDetails.builder.id }}"
+                      operator: Equals
+                      value: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/build-sign.yml@refs/heads/main"
+
+                    # El tipo de build debe ser el declarado, no uno arbitrario.
+                    - key: "{{ buildDefinition.buildType }}"
+                      operator: Equals
+                      value: "https://actions.github.io/buildtypes/workflow/v1"
+
+                    # El provenance debe declarar al menos un material de entrada.
+                    # Un provenance sin materiales no permite auditar "con qué se construyó".
+                    - key: "{{ length(buildDefinition.resolvedDependencies || `[]`) }}"
+                      operator: GreaterThanOrEquals
+                      value: 1

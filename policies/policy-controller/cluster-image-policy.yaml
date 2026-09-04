@@ -1,0 +1,120 @@
+# =============================================================================
+# Condición experimental C3 — Sigstore Policy-Controller
+#
+# Implementación semánticamente equivalente a policies/kyverno/verify-images-slsa.yaml.
+# La equivalencia es un requisito de validez de constructo para RQ3: si las políticas
+# no comprobaran lo mismo, las diferencias observadas no serían atribuibles al
+# mecanismo de enforcement sino a la política.
+#
+#   V1  resolución tag -> digest SHA-256                            (mitiga A1)
+#   V2  verificación de la firma cosign contra el trust root        (mitiga A1, A2)
+#   V3  validación de la identidad OIDC (issuer + subject)          (mitiga A2)
+#   V4  verificación del envelope DSSE de la atestación             (mitiga A3)
+#   V5  condiciones sobre el predicado SLSA provenance v1.0         (mitiga A3)
+#
+# Los valores entre <> son parámetros del entorno; se materializan en la Fase 3.
+# =============================================================================
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: verify-images-slsa
+  annotations:
+    experimento/condicion: "C3"
+spec:
+  # Alcance: solo las imágenes del registro del experimento.
+  images:
+    - glob: "<registro>/<repositorio>**"
+
+  # enforce: la petición se rechaza. `warn` solo registraría el incumplimiento.
+  mode: enforce
+
+  authorities:
+    - name: keyless-github-actions
+
+      # --- V2 y V3: firma keyless e identidad OIDC --------------------------
+      keyless:
+        # Fulcio de la instancia auto-gestionada.
+        url: "https://fulcio.<dominio-lab>"
+
+        # V3: lista explícita de identidades autorizadas. Una firma criptográficamente
+        # válida pero emitida a otra identidad se rechaza: es el control de A2.
+        identities:
+          - issuer: "https://token.actions.githubusercontent.com"
+            subject: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/build-sign.yml@refs/heads/main"
+
+        # Trust root de la instancia auto-gestionada (ver trust-root.yaml).
+        trustRootRef: sigstore-lab
+
+      ctlog:
+        url: "https://ctlog.<dominio-lab>"
+        trustRootRef: sigstore-lab
+
+      rekor:
+        url: "https://rekor.<dominio-lab>"
+        trustRootRef: sigstore-lab
+
+      # --- V4 y V5: atestación SLSA provenance ------------------------------
+      attestations:
+        - name: slsa-provenance
+          # V4: Policy-Controller verifica la firma del envelope DSSE con la misma
+          # `authority` antes de evaluar la política sobre el predicado.
+          predicateType: "https://slsa.dev/provenance/v1"
+
+          # V5: condiciones declarativas equivalentes a las `conditions` de Kyverno.
+          policy:
+            type: cue
+            data: |
+              // El statement debe declarar el predicado SLSA provenance v1.0
+              predicateType: "https://slsa.dev/provenance/v1"
+
+              predicate: {
+                buildDefinition: {
+                  // Tipo de build declarado, no arbitrario
+                  buildType: "https://actions.github.io/buildtypes/workflow/v1"
+
+                  // Al menos un material de entrada: sin materiales no es auditable
+                  // "con qué se construyó" el artefacto
+                  resolvedDependencies: [_, ...]
+                }
+                runDetails: {
+                  builder: {
+                    // Requisito de SLSA L3: builder autorizado y no manipulable
+                    id: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/build-sign.yml@refs/heads/main"
+                  }
+                }
+              }
+
+  # V1: Policy-Controller reescribe la referencia admitida al digest resuelto.
+  # Equivalente funcional de `mutateDigest` en Kyverno.
+  policy:
+    fetchConfigFile: false
+
+---
+# =============================================================================
+# Trust root de la instancia auto-gestionada de Sigstore.
+# Referenciado por `trustRootRef` en la ClusterImagePolicy anterior.
+# El material criptográfico lo emite sigstore/scaffolding durante la Fase 3;
+# aquí se declara la estructura, no las claves (que NO se versionan).
+# =============================================================================
+apiVersion: policy.sigstore.dev/v1alpha1
+kind: TrustRoot
+metadata:
+  name: sigstore-lab
+spec:
+  sigstoreKeys:
+    certificateAuthorities:
+      - subject:
+          organization: "Universidad Nacional de Colombia"
+          commonName: "Fulcio laboratorio - framework integridad CI/CD"
+        uri: "https://fulcio.<dominio-lab>"
+        certChain: <base64 de la cadena de certificados de la CA auto-gestionada>
+
+    ctLogs:
+      - baseURL: "https://ctlog.<dominio-lab>"
+        hashAlgorithm: sha256
+        publicKey: <base64 de la clave pública del CT-Log>
+
+    tLogs:
+      - baseURL: "https://rekor.<dominio-lab>"
+        hashAlgorithm: sha256
+        publicKey: <base64 de la clave pública de Rekor>

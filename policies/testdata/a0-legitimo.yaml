@@ -1,0 +1,35 @@
+# =============================================================================
+# Escenario A0 — despliegue legítimo (control)
+#
+# Imagen construida por el workflow autorizado, firmada de forma keyless con la
+# identidad OIDC autorizada y con atestación SLSA provenance v1.0 válida.
+#
+# Resultado esperado:  C1 admite · C2 admite · C3 admite
+# Mide:                latencia de admisión (RQ2) y falsos positivos
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a0-legitimo
+  namespace: experimento
+  labels:
+    experimento/escenario: "A0"
+    experimento/resultado-esperado: "admitido"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: a0-legitimo
+  template:
+    metadata:
+      labels:
+        app: a0-legitimo
+        experimento/escenario: "A0"
+    spec:
+      containers:
+        - name: app
+          # Referencia por tag: el controlador debe resolverla al digest firmado (V1)
+          image: "<registro>/<repositorio>:<tag-legitimo>"
+          resources:
+            requests: { cpu: "10m", memory: "32Mi" }
+            limits:   { cpu: "100m", memory: "128Mi" }
