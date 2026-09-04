@@ -1,0 +1,42 @@
+---
+title: Flujo de verificación en el control de admisión
+---
+sequenceDiagram
+    autonumber
+    actor OP as Operador / GitOps
+    participant API as API server<br/>(EKS v1.30+)
+    participant WH as Webhook de admisión<br/>C2 Kyverno / C3 Policy-Controller
+    participant REG as Registro OCI
+    participant FUL as Fulcio<br/>(trust root)
+    participant REK as Rekor
+    participant ETCD as etcd
+
+    OP->>API: apply Deployment (imagen por tag)
+    Note over API: t0 — inicio de la medición de latencia
+    API->>WH: AdmissionReview
+
+    WH->>REG: V1 · resolver tag → digest sha256
+    REG-->>WH: digest
+
+    WH->>REG: V2 · obtener la firma .sig del digest
+    REG-->>WH: firma + certificado
+    WH->>FUL: V2 · validar cadena contra el trust root
+    WH->>REK: V2 · verificar inclusión en el log
+    REK-->>WH: prueba de inclusión
+
+    WH->>WH: V3 · validar identidad OIDC<br/>issuer + subject autorizados
+
+    WH->>REG: V4 · obtener la atestación .att del digest
+    REG-->>WH: envelope DSSE
+    WH->>WH: V4 · verificar firma del envelope<br/>y que subject == digest
+    WH->>WH: V5 · evaluar condiciones del predicado<br/>builder.id, buildType
+
+    alt Todas las verificaciones pasan
+        WH-->>API: allowed = true<br/>+ patch: imagen por digest
+        API->>ETCD: persiste el objeto mutado
+        API-->>OP: created
+    else Falla cualquier verificación
+        WH-->>API: allowed = false + motivo
+        API-->>OP: admission webhook denied the request
+    end
+    Note over API: t1 — fin de la medición<br/>latencia = t1 − t0
