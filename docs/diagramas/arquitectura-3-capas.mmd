@@ -1,0 +1,80 @@
+---
+title: Arquitectura del framework de integridad verificable
+---
+flowchart TB
+
+    subgraph L1["CAPA 1 · CI/CD — generación de evidencia (build time)"]
+        direction LR
+        SRC["Código fuente<br/>+ dependencias"]
+        BUILD["GitHub Actions<br/>docker buildx"]
+        PROV["Provenance<br/>SLSA v1.0"]
+        SIGN["cosign sign / attest<br/>keyless"]
+        SRC --> BUILD --> PROV --> SIGN
+    end
+
+    subgraph REG["Registro OCI"]
+        direction LR
+        IMG["imagen<br/>@sha256:…"]
+        SIG["firma<br/>.sig"]
+        ATT["atestación DSSE<br/>.att"]
+    end
+
+    subgraph L2["CAPA 2 · Admission control — enforcement (deploy time)"]
+        direction TB
+        KUBECTL["Despliegue<br/>kubectl apply"]
+        API["API server<br/>Kubernetes EKS"]
+        WH{{"Webhook de admisión"}}
+        C2["C2 · Kyverno<br/>ClusterPolicy<br/>verifyImages"]
+        C3["C3 · Policy-Controller<br/>ClusterImagePolicy"]
+        DEC{"¿Cumple<br/>la política?"}
+        ADMIT["Admitido<br/>por digest"]
+        DENY["Rechazado"]
+
+        KUBECTL --> API --> WH
+        WH -.-> C2
+        WH -.-> C3
+        WH --> DEC
+        DEC -->|"sí"| ADMIT
+        DEC -->|"no"| DENY
+    end
+
+    subgraph L3["CAPA 3 · Auditabilidad — transparencia y evidencia"]
+        direction LR
+        FULCIO["Fulcio<br/>CA efímera"]
+        REKOR["Rekor<br/>transparency log"]
+        CTLOG["CT-Log"]
+        EVT["Eventos K8s<br/>+ métricas del API server"]
+        FULCIO --> CTLOG
+    end
+
+    SIGN ==>|"publica artefactos"| REG
+    SIGN -->|"certificado OIDC efímero"| FULCIO
+    SIGN -->|"registra firma y atestación"| REKOR
+
+    %% Enlaces invisibles: fuerzan el orden vertical capa 1 → registro → capa 2
+    SIGN ~~~ KUBECTL
+    IMG ~~~ KUBECTL
+
+    WH ==>|"V1 tag → digest<br/>V2 firma · V4 atestación"| REG
+    WH -->|"V2/V3 identidad<br/>issuer + subject"| FULCIO
+    WH -->|"verifica inclusión"| REKOR
+    DEC -.->|"resultado + latencia"| EVT
+
+    classDef capa1 fill:#E8F4EA,stroke:#2E7D32,color:#1B3E20
+    classDef capa2 fill:#E7F0FA,stroke:#1565C0,color:#0D2B4E
+    classDef capa3 fill:#FDF2E3,stroke:#E08C00,color:#5C3A00
+    classDef reg fill:#EFEFEF,stroke:#666,color:#222
+    classDef ok fill:#D8EFD9,stroke:#2E7D32,color:#1B3E20
+    classDef bad fill:#FADBD8,stroke:#B71C1C,color:#5C1010
+
+    class SRC,BUILD,PROV,SIGN capa1
+    class KUBECTL,API,WH,C2,C3,DEC capa2
+    class FULCIO,REKOR,CTLOG,EVT capa3
+    class IMG,SIG,ATT reg
+    class ADMIT ok
+    class DENY bad
+
+    style L1 fill:#F6FBF7,stroke:#2E7D32,color:#1B3E20
+    style L2 fill:#F5F9FD,stroke:#1565C0,color:#0D2B4E
+    style L3 fill:#FFFBF4,stroke:#E08C00,color:#5C3A00
+    style REG fill:#FAFAFA,stroke:#888,color:#222

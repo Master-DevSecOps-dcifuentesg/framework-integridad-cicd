@@ -1,0 +1,41 @@
+# =============================================================================
+# Escenario A1 — Tag Rewrite Attack
+#
+# Preparación (ver docs/fase-2/03-protocolo-experimental.md §4.2):
+#   1. Construir y firmar la imagen legítima, publicarla con el tag.
+#   2. Construir una imagen distinta SIN firmar.
+#   3. Reescribir el tag para que apunte al digest de la imagen sin firmar.
+#
+# El manifiesto es idéntico al de A0: la referencia por tag no cambia. Lo que
+# cambia es el contenido al que ese tag apunta en el registro. Ese es justamente
+# el punto del ataque: es indetectable observando el manifiesto.
+#
+# Resultado esperado:  C1 admite (vulnerable) · C2 rechaza · C3 rechaza
+# Control que lo detecta: V1 (resolución a digest) + V2 (firma del digest)
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a1-tag-rewrite
+  namespace: experimento
+  labels:
+    experimento/escenario: "A1"
+    experimento/resultado-esperado: "rechazado-en-C2-C3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: a1-tag-rewrite
+  template:
+    metadata:
+      labels:
+        app: a1-tag-rewrite
+        experimento/escenario: "A1"
+    spec:
+      containers:
+        - name: app
+          # Mismo tag que A0; en el registro ya apunta a un digest sin firma
+          image: "<registro>/<repositorio>:<tag-legitimo>"
+          resources:
+            requests: { cpu: "10m", memory: "32Mi" }
+            limits:   { cpu: "100m", memory: "128Mi" }

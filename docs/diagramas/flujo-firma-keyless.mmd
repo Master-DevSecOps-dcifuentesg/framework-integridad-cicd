@@ -1,0 +1,34 @@
+---
+title: Flujo de firma keyless con Sigstore
+---
+sequenceDiagram
+    autonumber
+    participant GHA as GitHub Actions<br/>(workflow de build)
+    participant COS as cosign
+    participant OIDC as Proveedor OIDC<br/>token.actions.githubusercontent.com
+    participant FUL as Fulcio<br/>(CA efímera, auto-gestionada)
+    participant CT as CT-Log
+    participant REG as Registro OCI
+    participant REK as Rekor<br/>(transparency log)
+
+    GHA->>REG: build y push de la imagen
+    REG-->>GHA: digest sha256 del artefacto
+    GHA->>GHA: genera provenance SLSA v1.0<br/>(buildDefinition + runDetails)
+
+    Note over COS: Firma sin clave persistente
+    GHA->>COS: cosign sign / attest
+    COS->>OIDC: solicita token de identidad del workflow
+    OIDC-->>COS: id_token (issuer + subject)
+    COS->>COS: genera par de claves efímero
+    COS->>FUL: CSR (clave pública + id_token)
+    FUL->>FUL: valida el id_token
+    FUL->>CT: publica el certificado emitido
+    FUL-->>COS: certificado X.509 de corta duración<br/>(~10 min, identidad en extensiones)
+
+    COS->>COS: firma el digest<br/>y el envelope DSSE del provenance
+    COS->>REK: registra firma y atestación
+    REK-->>COS: UUID + logIndex (prueba de inclusión)
+    COS->>REG: publica los artefactos .sig y .att
+    COS->>COS: descarta la clave privada efímera
+
+    Note over COS,REK: No queda ningún secreto de larga duración<br/>que custodiar, rotar o revocar
