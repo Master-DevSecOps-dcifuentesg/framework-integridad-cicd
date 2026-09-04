@@ -1,0 +1,41 @@
+# =============================================================================
+# Escenario A2 — Identity Spoofing (OIDC mismatch)
+#
+# Preparación (ver docs/fase-2/03-protocolo-experimental.md §4.3):
+#   1. Construir la imagen.
+#   2. Firmarla de forma keyless con una identidad OIDC DISTINTA de la autorizada
+#      (otro workflow, otro repositorio o un identity token de otro subject).
+#   3. Generar provenance declarando un builder no autorizado.
+#
+# La firma es criptográficamente válida y está registrada en Rekor. Lo que falla
+# es la autorización de la identidad, no la criptografía: por eso este escenario
+# no lo detecta una verificación de firma que no valide issuer y subject.
+#
+# Resultado esperado:  C1 admite (vulnerable) · C2 rechaza · C3 rechaza
+# Control que lo detecta: V3 (validación de issuer + subject)
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a2-oidc-mismatch
+  namespace: experimento
+  labels:
+    experimento/escenario: "A2"
+    experimento/resultado-esperado: "rechazado-en-C2-C3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: a2-oidc-mismatch
+  template:
+    metadata:
+      labels:
+        app: a2-oidc-mismatch
+        experimento/escenario: "A2"
+    spec:
+      containers:
+        - name: app
+          image: "<registro>/<repositorio>:<tag-firmado-identidad-no-autorizada>"
+          resources:
+            requests: { cpu: "10m", memory: "32Mi" }
+            limits:   { cpu: "100m", memory: "128Mi" }

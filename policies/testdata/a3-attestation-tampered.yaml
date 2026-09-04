@@ -1,0 +1,44 @@
+# =============================================================================
+# Escenario A3 — Build Process Compromise (attestation tampered)
+#
+# Preparación (ver docs/fase-2/03-protocolo-experimental.md §4.4):
+#   1. Construir y firmar la imagen correctamente con la identidad autorizada.
+#   2. Generar el provenance SLSA v1.0 válido.
+#   3. Modificar `runDetails.builder.id` o `buildDefinition.resolvedDependencies[].digest`
+#      en el payload del envelope DSSE SIN volver a firmar, de forma que el digest
+#      del payload deje de corresponder con la firma del envelope.
+#   4. Publicar la atestación adulterada como artefacto adjunto.
+#
+# La imagen y su firma son legítimas; lo adulterado es la evidencia de procedencia.
+# Es el escenario que ilustra por qué la firma del artefacto no basta: sin verificar
+# el envelope DSSE del provenance, un compromiso del proceso de build es indetectable
+# (caso xz utils, CVE-2024-3094).
+#
+# Resultado esperado:  C1 admite (vulnerable) · C2 rechaza · C3 rechaza
+# Control que lo detecta: V4 (firma del envelope DSSE) + V5 (condiciones del predicado)
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a3-attestation-tampered
+  namespace: experimento
+  labels:
+    experimento/escenario: "A3"
+    experimento/resultado-esperado: "rechazado-en-C2-C3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: a3-attestation-tampered
+  template:
+    metadata:
+      labels:
+        app: a3-attestation-tampered
+        experimento/escenario: "A3"
+    spec:
+      containers:
+        - name: app
+          image: "<registro>/<repositorio>:<tag-atestacion-adulterada>"
+          resources:
+            requests: { cpu: "10m", memory: "32Mi" }
+            limits:   { cpu: "100m", memory: "128Mi" }
