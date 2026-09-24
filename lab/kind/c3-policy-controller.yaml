@@ -1,0 +1,8 @@
+# Clúster de la condición experimental c3. Idéntico al de la otra condición salvo por el
+# controlador de admisión que se instala después (criterio de validez VE1: paridad de clústeres).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: c3-policy-controller
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed

@@ -1,0 +1,68 @@
+# Valores del chart sigstore/scaffold para la instancia autogestionada del laboratorio.
+# Chart: https://github.com/sigstore/helm-charts/tree/main/charts/scaffold
+# Instalar con Helm v3: el CI oficial de sigstore/helm-charts fija v3 por incompatibilidad con v4.
+
+fulcio:
+  config:
+    contents:
+      OIDCIssuers:
+        # Emisor del propio clúster kind: identidad de las service accounts que emulan el
+        # pipeline en el laboratorio local (constructor autorizado y constructor intruso de A2).
+        # kind emite los tokens con este emisor por defecto; el valor predeterminado del chart
+        # (https://kubernetes.default.svc) no coincide y Fulcio rechazaría los tokens.
+        https://kubernetes.default.svc.cluster.local:
+          IssuerURL: https://kubernetes.default.svc.cluster.local
+          ClientID: sigstore
+          Type: kubernetes
+        # Emisor de GitHub Actions: identidad del workflow real de construcción.
+        # Solo es utilizable cuando Fulcio se expone con DNS y TLS públicos (etapa EKS).
+        https://token.actions.githubusercontent.com:
+          IssuerURL: https://token.actions.githubusercontent.com
+          ClientID: sigstore
+          Type: github-workflow
+      MetaIssuers:
+        https://kubernetes.*.svc:
+          ClientID: sigstore
+          Type: kubernetes
+  ctlog:
+    # El chart scaffold ya despliega su propio CT-Log.
+    enabled: false
+
+trillian:
+  # MySQL 8.4, igual que el CI de sigstore/helm-charts: MySQL 5.7 sufre OOM al arrancar
+  # en nodos kind recientes por el límite elevado de descriptores de archivo.
+  mysql:
+    image:
+      version: sha256:763dfa45405724b466dbaf980d0410e170019afd8747650b8af878538dcea1e2
+    args: []
+    resources:
+      limits:
+        memory: 1Gi
+      requests:
+        memory: 256Mi
+    livenessProbe:
+      exec:
+        command: [mysqladmin, ping, -h, 127.0.0.1, --silent]
+      initialDelaySeconds: 90
+      timeoutSeconds: 5
+    readinessProbe:
+      exec:
+        command: [mysqladmin, ping, -h, 127.0.0.1, --silent]
+      timeoutSeconds: 5
+
+# La autoridad de sellado de tiempo no forma parte del diseño evaluado.
+tsa:
+  enabled: false
+
+# Repositorio TUF que distribuye trusted_root.json. Kyverno lo necesita para verificar
+# bundles de cosign v3 contra una instancia privada: en modo SigstoreBundle ignora las raíces
+# declaradas en la política y obtiene el material de confianza únicamente vía TUF.
+# Sus secretos de entrada (llaves de Fulcio, Rekor y CT-Log) los crea scripts/lab-tuf-secretos.sh
+# a partir del material ya verificado, en lugar del Job de copia del chart, que espera a la TSA.
+tuf:
+  enabled: true
+  namespace:
+    create: false
+  secrets:
+    tsa:
+      enabled: false

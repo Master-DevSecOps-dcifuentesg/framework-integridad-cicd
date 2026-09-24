@@ -1,0 +1,25 @@
+# Clúster kind que aloja la instancia autogestionada de Sigstore (Fulcio, Rekor, CT-Log, TUF).
+# Los servicios se exponen como NodePort y se mapean al host para que cosign pueda usarlos
+# desde fuera del clúster. Los clústeres de las condiciones C2 y C3 los alcanzan por la red
+# Docker "kind" en sigstore-control-plane:<nodePort>.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: sigstore
+nodes:
+  - role: control-plane
+    # Imagen oficial de kind v0.33.0, fijada por digest. 1.36.x es la versión que usa el CI de sigstore/helm-charts.
+    image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+    # Fulcio exige que las llaves JWKS del emisor OIDC estén en el mismo host que el emisor.
+    # Por defecto el API server las anuncia en https://<IP del nodo>:6443, y Fulcio rechaza el token.
+    kubeadmConfigPatches:
+      - |
+        kind: ClusterConfiguration
+        apiServer:
+          extraArgs:
+            - name: service-account-jwks-uri
+              value: https://kubernetes.default.svc.cluster.local/openid/v1/jwks
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 30080, listenAddress: "127.0.0.1" }  # Fulcio HTTP
+      - { containerPort: 30081, hostPort: 30081, listenAddress: "127.0.0.1" }  # Rekor
+      - { containerPort: 30082, hostPort: 30082, listenAddress: "127.0.0.1" }  # CT-Log
+      - { containerPort: 30083, hostPort: 30083, listenAddress: "127.0.0.1" }  # TUF

@@ -1,0 +1,27 @@
+# Pipeline emulado del laboratorio local.
+#
+# En el laboratorio kind no es posible obtener tokens OIDC de GitHub Actions, de modo que
+# la identidad del constructor se emula con service accounts del clúster de Sigstore.
+# Fulcio emite certificados con el sujeto https://kubernetes.io/namespaces/<ns>/serviceaccounts/<sa>.
+#
+#   constructor  -> identidad autorizada por las políticas (escenarios A0, A1, A3)
+#   intruso      -> mismo emisor, sujeto distinto: identidad no autorizada (escenario A2)
+#
+# Es la misma estructura que especifica el diseño para A2 (sección 2.4 y 2.6): mismo emisor,
+# distinto sujeto. En la etapa EKS la identidad autorizada pasa a ser el workflow de GitHub Actions.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pipeline
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: constructor
+  namespace: pipeline
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: intruso
+  namespace: pipeline

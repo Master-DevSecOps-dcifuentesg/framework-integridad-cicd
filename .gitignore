@@ -36,3 +36,8 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# Material de confianza generado por el laboratorio local (no versionar)
+lab/.trust/
+# Política de Kyverno renderizada con el trusted_root.json del laboratorio (cambia al recrearlo)
+lab/kyverno/*.generada.yaml

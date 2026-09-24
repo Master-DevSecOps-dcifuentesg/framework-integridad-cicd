@@ -1,0 +1,23 @@
+# Valores del chart kyverno/kyverno 3.9.1 (Kyverno v1.19.1) para la condición C2.
+features:
+  registryClient:
+    # El registro del laboratorio se sirve por HTTPS con la CA del laboratorio, que se inyecta con
+    # values-ca.generada.yaml (scripts/lab-kyverno.sh). No se usa el modo de registro inseguro.
+    allowInsecure: false
+
+admissionController:
+  replicas: 1
+  container:
+    extraArgs:
+      # Caché de verificación de imágenes (activa por defecto, TTL 1 h). Se desactiva para que cada
+      # admisión verifique de nuevo y la latencia medida en RQ2 sea la real (hallazgo H5).
+      imageVerifyCacheEnabled: "false"
+
+# Solo se mide la ruta de admisión. Los controladores en segundo plano añadirían carga
+# no atribuible al mecanismo evaluado (coherente con background: false en la política).
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+reportsController:
+  enabled: false

@@ -1,0 +1,87 @@
+# Condición C2 — ImageValidatingPolicy de Kyverno para el laboratorio local (kind).
+#
+# PLANTILLA: el marcador __TUF_ROOT_B64__ se sustituye por la raíz TUF (root.json, en base64) de la
+# instancia autogestionada. Renderizar y aplicar con:  ./scripts/lab-politica-kyverno.sh
+#
+# Implementa las comprobaciones V1–V5 de la especificación (docs/fase-2/02-especificacion-politicas.md).
+# Cambios respecto de la especificación de la Fase 2, derivados de la implementación
+# (docs/fase-3/bitacora.md, hallazgos H1, H4, H6 y H7):
+#   - ImageValidatingPolicy (policies.kyverno.io) en lugar de ClusterPolicy (kyverno.io/v1),
+#     obsoleta desde Kyverno v1.19.
+#   - Material de confianza declarado en la política (tuf), simétrico con el TrustRoot de
+#     Policy-Controller; no requiere TUF global en el controlador.
+#   - Condiciones sobre el predicado en CEL (antes JMESPath).
+apiVersion: policies.kyverno.io/v1beta1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-images-slsa
+  annotations:
+    experimento/condicion: "C2"
+spec:
+  # Fail: si el webhook no responde se rechaza; Ignore convertiría una caída en un bypass.
+  failurePolicy: Fail
+  validationActions: [Deny]
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: experimento
+  matchImageReferences:
+    - glob: "kind-registry:5000/app-referencia*"
+  # V1: resolución de la etiqueta al digest y mutación del manifiesto; evidencia obligatoria.
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  attestors:
+    # V2 y V3: firma keyless de la identidad autorizada, contra la instancia autogestionada.
+    - name: constructor
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://kubernetes.default.svc.cluster.local
+              subject: https://kubernetes.io/namespaces/pipeline/serviceaccounts/constructor
+        # El verificador de Kyverno inicializa siempre un cliente TUF con autoridades keyless, aunque se
+        # declare trustedRoot (bitácora, H8). Se apunta al repositorio TUF de la instancia autogestionada,
+        # cuyas llaves coinciden con el material de confianza verificado.
+        tuf:
+          mirror: http://sigstore-control-plane:30083
+          root:
+            data: __TUF_ROOT_B64__
+  attestations:
+    - name: procedencia
+      intoto:
+        type: https://slsa.dev/provenance/v1
+  validations:
+    # V2 y V3
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.constructor])).all(n, n > 0)
+      message: la imagen no está firmada por la identidad autorizada
+    # V4: atestación SLSA v1.0 firmada por la misma identidad y con el digest de la imagen como sujeto
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.procedencia, [attestors.constructor])).all(n, n > 0)
+      message: falta la atestación de procedencia SLSA v1.0 firmada por la identidad autorizada
+    # V5: condiciones sobre el contenido del predicado
+    - expression: >-
+        images.containers.all(image,
+          extractPayload(image, attestations.procedencia).predicate.runDetails.builder.id ==
+            'https://kubernetes.io/namespaces/pipeline/serviceaccounts/constructor')
+      message: el constructor declarado en la procedencia no es el autorizado
+    - expression: >-
+        images.containers.all(image,
+          extractPayload(image, attestations.procedencia).predicate.buildDefinition.buildType ==
+            'https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/buildtypes/lab/v1')
+      message: el tipo de construcción declarado no es el esperado
+    - expression: >-
+        images.containers.all(image,
+          size(extractPayload(image, attestations.procedencia).predicate.buildDefinition.resolvedDependencies) >= 1)
+      message: la procedencia no declara materiales de entrada
