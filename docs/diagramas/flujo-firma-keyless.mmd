@@ -25,10 +25,10 @@ sequenceDiagram
     FUL->>CT: publica el certificado emitido
     FUL-->>COS: certificado X.509 de corta duración<br/>(~10 min, identidad en extensiones)
 
-    COS->>COS: firma el digest<br/>y el envelope DSSE del provenance
+    COS->>COS: firma (enunciado in-toto) y atestación<br/>SLSA, cada una en un sobre DSSE
     COS->>REK: registra firma y atestación
     REK-->>COS: UUID + logIndex (prueba de inclusión)
-    COS->>REG: publica los artefactos .sig y .att
+    COS->>REG: publica dos Sigstore bundles<br/>como referrers OCI 1.1 del digest
     COS->>COS: descarta la clave privada efímera
 
     Note over COS,REK: No queda ningún secreto de larga duración<br/>que custodiar, rotar o revocar

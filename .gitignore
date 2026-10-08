@@ -41,3 +41,4 @@ Thumbs.db
 lab/.trust/
 # Política de Kyverno renderizada con el trusted_root.json del laboratorio (cambia al recrearlo)
 lab/kyverno/*.generada.yaml
+lab/policy-controller/*.generada.yaml

@@ -28,10 +28,28 @@ fulcio:
     # El chart scaffold ya despliega su propio CT-Log.
     enabled: false
 
+rekor:
+  server:
+    # Llave de firma persistente (scripts/lab-rekor-llave.sh). El valor por defecto, signer=memory,
+    # genera una llave nueva en cada arranque de Rekor e invalida la evidencia previa (bitácora, I15).
+    signer: /var/run/rekor-signer/rekor.key
+    signerFileSecretOptions:
+      secretName: rekor-signer-lab
+      secretMountPath: /var/run/rekor-signer
+      secretMountSubPath: rekor.key
+      privateKeySecretKey: private
+
 trillian:
-  # MySQL 8.4, igual que el CI de sigstore/helm-charts: MySQL 5.7 sufre OOM al arrancar
-  # en nodos kind recientes por el límite elevado de descriptores de archivo.
   mysql:
+    auth:
+      # Credenciales fijas en un secreto no gestionado por Helm (scripts/lab-trillian-credenciales.sh).
+      # El chart intenta conservar la contraseña entre upgrades con un lookup en el namespace del
+      # release, pero scaffold crea el secreto en trillian-system: el lookup nunca lo encuentra y cada
+      # `helm upgrade` genera una contraseña nueva que deja a Trillian sin acceso a MySQL al
+      # reiniciarse (bitácora, I14).
+      existingSecret: trillian-mysql-lab
+    # MySQL 8.4, igual que el CI de sigstore/helm-charts: MySQL 5.7 sufre OOM al arrancar
+    # en nodos kind recientes por el límite elevado de descriptores de archivo.
     image:
       version: sha256:763dfa45405724b466dbaf980d0410e170019afd8747650b8af878538dcea1e2
     args: []
@@ -54,15 +72,7 @@ trillian:
 tsa:
   enabled: false
 
-# Repositorio TUF que distribuye trusted_root.json. Kyverno lo necesita para verificar
-# bundles de cosign v3 contra una instancia privada: en modo SigstoreBundle ignora las raíces
-# declaradas en la política y obtiene el material de confianza únicamente vía TUF.
-# Sus secretos de entrada (llaves de Fulcio, Rekor y CT-Log) los crea scripts/lab-tuf-secretos.sh
-# a partir del material ya verificado, en lugar del Job de copia del chart, que espera a la TSA.
+# El repositorio TUF del chart se deshabilita: regenera sus llaves en cada reinicio (bitácora, I15).
+# Se despliega uno persistente con lab/sigstore/tuf.yaml.
 tuf:
-  enabled: true
-  namespace:
-    create: false
-  secrets:
-    tsa:
-      enabled: false
+  enabled: false

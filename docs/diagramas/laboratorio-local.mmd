@@ -1,0 +1,64 @@
+---
+title: Topología del laboratorio local
+---
+flowchart LR
+    subgraph HOST["Estación de trabajo"]
+        direction TB
+        DOCKER["docker build / push<br/>imágenes A0–A3"]
+        COSIGNH["cosign verify<br/>scripts de escenarios"]
+    end
+
+    subgraph RED["Red Docker «kind»"]
+        direction LR
+        REGISTRO[("Registro zot<br/>kind-registry:5000<br/>TLS · API de referrers OCI 1.1")]
+
+        subgraph SIG["Clúster «sigstore»"]
+            direction TB
+            subgraph PIPE["namespace pipeline"]
+                SAC["SA constructor<br/>(autorizada)"]
+                SAI["SA intruso<br/>(escenario A2)"]
+                JOB["Job de firma<br/>procedencia + cosign v3"]
+            end
+            FULCIO["Fulcio"]
+            REKOR["Rekor<br/>llave persistente"]
+            CTLOG["CT-Log"]
+            TRILLIAN[("Trillian<br/>MySQL 8.4 · PVC")]
+            TUF[("TUF<br/>PVC")]
+            SAC & SAI -.-> JOB
+            JOB -->|"token OIDC"| FULCIO
+            JOB -->|"entradas"| REKOR
+            FULCIO --> CTLOG
+            REKOR & CTLOG --> TRILLIAN
+        end
+
+        subgraph C2["Clúster «c2-kyverno»"]
+            KYV["Kyverno v1.19.1<br/>ImageValidatingPolicy"]
+        end
+
+        subgraph C3["Clúster «c3-policy-controller»"]
+            PC["Policy-Controller v0.13.1<br/>ClusterImagePolicy"]
+        end
+    end
+
+    DOCKER -->|"push"| REGISTRO
+    JOB -->|"bundles como referrers"| REGISTRO
+    KYV & PC -->|"V1, V2, V4"| REGISTRO
+    KYV -->|"raíz TUF en la política"| TUF
+    PC -->|"raíz TUF en el controlador"| TUF
+    COSIGNH -.-> REGISTRO
+
+    classDef sig fill:#FDF2E3,stroke:#E08C00,color:#5C3A00
+    classDef pol fill:#E7F0FA,stroke:#1565C0,color:#0D2B4E
+    classDef pipe fill:#E8F4EA,stroke:#2E7D32,color:#1B3E20
+    classDef reg fill:#EFEFEF,stroke:#666,color:#222
+    class FULCIO,REKOR,CTLOG,TRILLIAN,TUF sig
+    class KYV,PC pol
+    class SAC,SAI,JOB pipe
+    class REGISTRO,DOCKER,COSIGNH reg
+
+    style RED fill:#FFFFFF,stroke:#999,color:#222
+    style HOST fill:#FAFAFA,stroke:#888,color:#222
+    style SIG fill:#FFFBF4,stroke:#E08C00,color:#5C3A00
+    style PIPE fill:#F6FBF7,stroke:#2E7D32,color:#1B3E20
+    style C2 fill:#F5F9FD,stroke:#1565C0,color:#0D2B4E
+    style C3 fill:#F5F9FD,stroke:#1565C0,color:#0D2B4E

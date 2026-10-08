@@ -1,0 +1,23 @@
+# Valores del chart sigstore/policy-controller 0.10.8 para la condición C3.
+# El chart empaqueta Policy-Controller v0.13.1 (la versión estable de la app es v0.15.1; bitácora, H12).
+webhook:
+  # Fail: si el webhook no responde se rechaza (simétrico con C2).
+  failurePolicy: Fail
+  # CA del registro del laboratorio. Policy-Controller la añade al almacén del sistema (SSL_CERT_DIR)
+  # en lugar de reemplazarlo. El ConfigMap lo crea scripts/lab-policy-controller.sh.
+  registryCaBundle:
+    name: registro-ca
+    key: ca.crt
+  # TUF global apuntando al repositorio de la instancia autogestionada. Con bundles, una autoridad con
+  # trustRootRef no puede verificar la inclusión en Rekor (los LogId se codifican mal, bitácora I17);
+  # sin trustRootRef, Policy-Controller lee trusted_root.json del TUF global, que sí es correcto.
+  extraArgs:
+    tuf-mirror: http://sigstore-control-plane:30083
+    tuf-root: /var/run/tuf-raiz/root.json
+  volumes:
+    - name: tuf-raiz
+      configMap: { name: tuf-raiz }
+  volumeMounts:
+    - name: tuf-raiz
+      mountPath: /var/run/tuf-raiz
+      readOnly: true

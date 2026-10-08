@@ -5,10 +5,9 @@ sequenceDiagram
     autonumber
     actor OP as Operador / GitOps
     participant API as API server<br/>(EKS v1.30+)
-    participant WH as Webhook de admisión<br/>C2 Kyverno / C3 Policy-Controller
+    participant WH as Webhook de admisión<br/>C2 Kyverno IVP / C3 Policy-Controller
     participant REG as Registro OCI
-    participant FUL as Fulcio<br/>(trust root)
-    participant REK as Rekor
+    participant TUF as Repositorio TUF<br/>(instancia autogestionada)
     participant ETCD as etcd
 
     OP->>API: apply Deployment (imagen por tag)
@@ -18,16 +17,14 @@ sequenceDiagram
     WH->>REG: V1 · resolver tag → digest sha256
     REG-->>WH: digest
 
-    WH->>REG: V2 · obtener la firma .sig del digest
-    REG-->>WH: firma + certificado
-    WH->>FUL: V2 · validar cadena contra el trust root
-    WH->>REK: V2 · verificar inclusión en el log
-    REK-->>WH: prueba de inclusión
+    WH->>REG: V2 · listar referrers del digest (API OCI 1.1)
+    REG-->>WH: bundles (sobre DSSE + certificado<br/>+ prueba de inclusión)
+    WH->>TUF: obtener trusted_root.json firmado<br/>(se conserva en caché del cliente TUF)
+    TUF-->>WH: raíces de Fulcio, Rekor y CT-Log
+    WH->>WH: V2 · validar certificado y prueba de inclusión<br/>fuera de línea, sin consultar Fulcio ni Rekor
 
     WH->>WH: V3 · validar identidad OIDC<br/>issuer + subject autorizados
 
-    WH->>REG: V4 · obtener la atestación .att del digest
-    REG-->>WH: envelope DSSE
     WH->>WH: V4 · verificar firma del envelope<br/>y que subject == digest
     WH->>WH: V5 · evaluar condiciones del predicado<br/>builder.id, buildType
 

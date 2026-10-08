@@ -1,0 +1,47 @@
+# Condición C3 — ClusterImagePolicy de Sigstore Policy-Controller para el laboratorio local (kind).
+#
+# Aplicar con:  ./scripts/lab-politica-pc.sh
+#
+# Semánticamente equivalente a lab/kyverno/politica-lab.yaml (criterio de validez VE2): mismas
+# comprobaciones V1–V5, misma identidad, mismo material de confianza.
+# Diferencias respecto de la especificación de la Fase 2: signatureFormat: bundle (cosign v3, hallazgo H1)
+# y raíz de confianza obtenida del TUF de la instancia autogestionada, igual que C2 (aquí configurado
+# a nivel del controlador, no de la política).
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: verify-images-slsa
+  annotations:
+    experimento/condicion: "C3"
+spec:
+  images:
+    - glob: "kind-registry:5000/app-referencia**"
+  # enforce: la petición se rechaza (warn solo registraría el incumplimiento).
+  mode: enforce
+  authorities:
+    - name: constructor
+      # cosign v3 produce Sigstore bundles; Policy-Controller solo los admite con autoridades keyless.
+      signatureFormat: bundle
+      # V2 y V3: firma keyless de la identidad autorizada, contra la instancia autogestionada.
+      # Sin trustRootRef: la confianza la aporta el TUF global del webhook, configurado hacia el repositorio
+      # de la instancia autogestionada (lab/policy-controller/values.yaml). Con trustRootRef, los LogId de
+      # Rekor se codifican mal y ninguna entrada del log se verifica con bundles (bitácora, I17).
+      keyless:
+        identities:
+          - issuer: https://kubernetes.default.svc.cluster.local
+            subject: https://kubernetes.io/namespaces/pipeline/serviceaccounts/constructor
+      # V4 y V5: atestación SLSA v1.0, verificada con la misma autoridad, y condiciones en CUE.
+      attestations:
+        - name: procedencia
+          predicateType: https://slsa.dev/provenance/v1
+          policy:
+            type: cue
+            data: |
+              predicateType: "https://slsa.dev/provenance/v1"
+              predicate: {
+                runDetails: builder: id: "https://kubernetes.io/namespaces/pipeline/serviceaccounts/constructor"
+                buildDefinition: {
+                  buildType: "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/buildtypes/lab/v1"
+                  resolvedDependencies: [_, ...]
+                }
+              }

@@ -15,8 +15,8 @@ flowchart TB
     subgraph REG["Registro OCI"]
         direction LR
         IMG["imagen<br/>@sha256:…"]
-        SIG["firma<br/>.sig"]
-        ATT["atestación DSSE<br/>.att"]
+        SIG["bundle de firma<br/>(referrer OCI 1.1)"]
+        ATT["bundle de atestación SLSA<br/>(referrer OCI 1.1)"]
     end
 
     subgraph L2["CAPA 2 · Admission control — enforcement (deploy time)"]
@@ -24,7 +24,7 @@ flowchart TB
         KUBECTL["Despliegue<br/>kubectl apply"]
         API["API server<br/>Kubernetes EKS"]
         WH{{"Webhook de admisión"}}
-        C2["C2 · Kyverno<br/>ClusterPolicy<br/>verifyImages"]
+        C2["C2 · Kyverno<br/>ImageValidatingPolicy"]
         C3["C3 · Policy-Controller<br/>ClusterImagePolicy"]
         DEC{"¿Cumple<br/>la política?"}
         ADMIT["Admitido<br/>por digest"]
@@ -43,6 +43,7 @@ flowchart TB
         FULCIO["Fulcio<br/>CA efímera"]
         REKOR["Rekor<br/>transparency log"]
         CTLOG["CT-Log"]
+        TUF["TUF<br/>trusted_root.json"]
         EVT["Eventos K8s<br/>+ métricas del API server"]
         FULCIO --> CTLOG
     end
@@ -55,9 +56,8 @@ flowchart TB
     SIGN ~~~ KUBECTL
     IMG ~~~ KUBECTL
 
-    WH ==>|"V1 tag → digest<br/>V2 firma · V4 atestación"| REG
-    WH -->|"V2/V3 identidad<br/>issuer + subject"| FULCIO
-    WH -->|"verifica inclusión"| REKOR
+    WH ==>|"V1 tag → digest<br/>V2 y V4: referrers"| REG
+    WH -->|"raíz de confianza<br/>(V2/V3 fuera de línea)"| TUF
     DEC -.->|"resultado + latencia"| EVT
 
     classDef capa1 fill:#E8F4EA,stroke:#2E7D32,color:#1B3E20
@@ -69,7 +69,7 @@ flowchart TB
 
     class SRC,BUILD,PROV,SIGN capa1
     class KUBECTL,API,WH,C2,C3,DEC capa2
-    class FULCIO,REKOR,CTLOG,EVT capa3
+    class FULCIO,REKOR,CTLOG,TUF,EVT capa3
     class IMG,SIG,ATT reg
     class ADMIT ok
     class DENY bad

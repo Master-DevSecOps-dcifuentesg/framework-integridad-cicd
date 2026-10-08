@@ -25,6 +25,8 @@ especificación de la Fase 2).
 | aws-cli | 2.37.1 | sin verificación (AWS publica firma GPG, no SHA-256) |
 | Chart `sigstore/scaffold` | 0.6.115 (Fulcio 1.8.8, Rekor, CT-Log, Trillian, TUF) | — |
 | Chart `kyverno/kyverno` | 3.9.1 (Kyverno v1.19.1) | — |
+| Chart `sigstore/policy-controller` | 0.10.8 (Policy-Controller v0.13.1, fijado por digest en el chart) | — |
+| Imagen del servidor TUF | `ghcr.io/sigstore/scaffolding/server`, fijada por digest | — |
 | Registro OCI local | zot v2.1.21 (fijado por digest), sobre TLS con CA del laboratorio | — |
 | Imagen base de la aplicación | `busybox:1.37-musl` | fijada por digest |
 
@@ -66,6 +68,11 @@ especificación de la Fase 2).
 | I11 | `helm upgrade` falla: secreto de release mayor de 1 MiB | `global.caCertificates.data` con el almacén completo de CA del sistema se replica en los valores renderizados | Se inyecta solo la CA del laboratorio |
 | I12 | `failed to initialize TUF client (mirror=https://tuf-repo-cdn.sigstore.dev)` aun con `trustedRoot` inline | Con autoridades keyless, el verificador de `ImageValidatingPolicy` inicializa siempre un cliente TUF (H8) | Se declara `tuf.mirror` y `tuf.root` de la instancia autogestionada en la política |
 | I13 | Con `tuf.mirror` propio, Kyverno sigue pidiendo `13.root.json` a la CDN pública | El cliente TUF retiene estado de proceso: la primera verificación, hecha con la configuración anterior, lo ancló a la raíz pública embebida | Reinicio del controlador (H9) |
+| I14 | Tras reiniciar la máquina, Trillian en CrashLoopBackOff: `Access denied for user 'mysql'` | El chart de Trillian conserva la contraseña entre *upgrades* con un `lookup` en el namespace del release (`default`), pero `scaffold` crea el secreto en `trillian-system`: cada `helm upgrade` generó una contraseña nueva, que los pods solo leyeron al reiniciarse | Contraseñas de MySQL restablecidas con un pod temporal (`--skip-grant-tables`) sin perder datos; credenciales fijadas en un secreto no gestionado por Helm (`scripts/lab-trillian-credenciales.sh`) |
+| I15 | Tras el reinicio, todas las firmas dejan de verificar | Rekor firmaba con `--rekor_server.signer=memory` (llave nueva en cada arranque) y el TUF del chart corre en modo `init-and-serve` sobre un directorio temporal (raíz nueva en cada arranque) | Llave de Rekor persistente en un secreto (`scripts/lab-rekor-llave.sh`); TUF propio sobre PVC en modo `init-no-overwrite` + `serve` (`lab/sigstore/tuf.yaml`). Persistencia verificada reiniciando ambos a la fuerza. Imágenes vueltas a firmar |
+| I16 | Python 3.14 rechaza la CA del laboratorio: `CA cert does not include key usage extension` | La CA se generó sin `keyUsage`; Go y curl la aceptaban, pero los verificadores X.509 estrictos no | CA regenerada con `basicConstraints`, `keyUsage` y SKI/AKI; redistribuida a registro, nodos, Kyverno, Policy-Controller y pipeline |
+| I17 | C3 rechaza A0: `failed to verify log inclusion: not enough verified log entries from transparency log: 0 < 1` | **Defecto de Policy-Controller** (v0.13.1 y v0.15.1, también en la rama principal): al reconciliar un `TrustRoot` —con `sigstoreKeys`, TUF remoto o *mirror* local— guarda el `LogId` de Rekor y CT-Log como `[]byte(hex)`, los 64 bytes ASCII del hash en hexadecimal, en lugar de los 32 bytes crudos. Con `signatureFormat: bundle` y `trustRootRef`, la verificación construye el material con `NewTrustedRootFromProtobuf` sobre esos `LogId`, que nunca coinciden con el de los *bundles*. Verificado comparando el `logId` del *bundle* (`J/BWVnQ2…`) con el del ConfigMap `config-sigstore-keys` (`27f05656…` en ASCII) | Autoridad keyless **sin** `trustRootRef` y TUF global del webhook (`--tuf-mirror`, `--tuf-root`) apuntando al repositorio de la instancia: en esa ruta lee `trusted_root.json` directamente. Candidato a reporte al proyecto |
+| I18 | `kind create cluster` falla en `kubeadm init` al crear el tercer clúster: `too many open files` | Límite de *inotify* del host (`max_user_instances=128`); problema conocido de kind con varios clústeres | `fs.inotify.max_user_instances=512`, `max_user_watches=524288` (persistido en `/etc/sysctl.d/99-kind.conf`) |
 
 ### Hallazgos
 
@@ -114,6 +121,35 @@ Imagen `kind-registry:5000/app-referencia@sha256:e513c8a4…`, firmada por `pipe
 - La verificación con la identidad `pipeline/intruso` falla (`no matching CertificateIdentity`). ✅
 - Rekor registra 2 entradas: firma y atestación. ✅
 
+- **`hallazgo` H11 — los valores por defecto de `scaffold` son efímeros.** La llave de Rekor en memoria,
+  el TUF que se regenera al arrancar y la contraseña de MySQL que cambia con cada *upgrade* hacen que
+  la instancia sea válida solo mientras sus pods no se reinicien. Ningún mensaje lo advierte: el síntoma
+  aparece días después, cuando toda la evidencia previa deja de verificar. Para un experimento que dura
+  semanas, la persistencia de las llaves es un requisito, y su ausencia es una amenaza a la validez
+  interna (los resultados dependerían de que no hubiera reinicios). Se documenta como barrera de
+  adopción de Sigstore autogestionado para la Fase 5.
+
+- **`hallazgo` H12 — el chart de Policy-Controller va atrasado respecto de la app.** El chart más
+  reciente (0.10.8) empaqueta v0.13.1; la versión estable es v0.15.1. Se usa la combinación publicada
+  por los mantenedores (la que obtiene cualquier usuario de Helm). I17 afecta a ambas versiones.
+- **`hallazgo` H13 — en cosign v3 la firma también es un sobre DSSE.** El *bundle* de `cosign sign`
+  contiene un enunciado in-toto con `predicateType` `https://sigstore.dev/cosign/sign/v1` y predicado
+  vacío, en lugar de una `messageSignature`. Firma y atestación solo se distinguen por el tipo de
+  predicado; las herramientas que las separan por la presencia de `dsseEnvelope` se equivocan.
+- **`hallazgo` H14 — calidad del diagnóstico.** Policy-Controller distingue la causa del rechazo
+  ("no valid bundles exist in registry" frente a "expected SAN value …constructor, got …intruso"),
+  mientras que la política de Kyverno devuelve el mensaje de la validación CEL que falló, idéntico para
+  "sin firma" y "identidad no autorizada". Insumo para el análisis cualitativo de la Fase 5.
+- **`hallazgo` H15 — asimetría en la configuración de la confianza.** En C2 el TUF se declara en la
+  política; en C3, por I17, se declara en el controlador (flags del webhook). El material de confianza
+  es el mismo repositorio TUF en ambas condiciones, por lo que la equivalencia semántica (VE2) se
+  mantiene, pero el lugar de configuración difiere y debe declararse en la tabla de equivalencia.
+
+## 2026-10-07 — Recuperación tras reinicio y persistencia de la instancia
+
+Ver I14, I15 y H11. El historial de Rekor (8 entradas) se conservó; las llaves de Fulcio y CT-Log no
+cambiaron; la llave de Rekor y la raíz TUF son nuevas y ahora persistentes.
+
 ### Validación funcional de la condición C2 (Kyverno, `ImageValidatingPolicy`)
 
 | Escenario | Imagen | Resultado esperado | Resultado obtenido |
@@ -121,17 +157,34 @@ Imagen `kind-registry:5000/app-referencia@sha256:e513c8a4…`, firmada por `pipe
 | A0 legítimo | `app-referencia:v1`, firmada por `constructor` | Admitido, referencia mutada al digest | ✅ Admitido como `…:v1@sha256:e513c8a4…` |
 | Sin firma | `app-referencia:sustituta` | Rechazado | ✅ Rechazado |
 | A2 suplantación | `app-referencia:intruso`, firmada por `intruso` (firma válida, identidad no autorizada) | Rechazado | ✅ Rechazado |
-| A1 reescritura de etiqueta | — | Rechazado | pendiente |
-| A3 atestación adulterada | — | Rechazado | pendiente (requiere la herramienta de adulteración del sobre DSSE) |
+| A1 reescritura de etiqueta | — | Rechazado | ✅ ver matriz completa abajo |
+| A3 atestación adulterada | — | Rechazado | ✅ ver matriz completa abajo |
 
 Observación: el mensaje de rechazo es idéntico para "sin firma" y para "identidad no autorizada", porque
 ambos fallan la misma validación CEL (V2/V3). Para el análisis cualitativo de la Fase 5 conviene separar
 V2 y V3 en validaciones distintas si se quiere distinguir la causa desde el mensaje.
 
+### Matriz de validación funcional (laboratorio local)
+
+| Escenario | Preparación | C1 sin verificación | C2 Kyverno | C3 Policy-Controller |
+|---|---|---|---|---|
+| A0 legítimo | `:v1`, firmada y atestada por `constructor` | Admitido | ✅ Admitido, mutado a `@sha256:e513…` | ✅ Admitido, mutado a `@sha256:e513…` |
+| Sin firma | `:sustituta` | Admitido | ✅ Rechazado | ✅ Rechazado |
+| A1 reescritura | `:a1` reescrita de la legítima a la sustituta sin firma | **Admitido y sirve la variante sustituta** | ✅ Rechazado | ✅ Rechazado |
+| A2 suplantación | `:intruso`, firma válida de `pipeline/intruso` | Admitido | ✅ Rechazado | ✅ Rechazado |
+| A3 adulteración (`builder.id`) | `:a3`, carga útil DSSE modificada sin volver a firmar (`scripts/lab-adulterar-atestacion.py`) | Admitido | ✅ Rechazado (falla V4) | ✅ Rechazado |
+| A3 adulteración (resumen de material) | `:a3m`, `resolvedDependencies[0].digest` en ceros | — | ✅ Rechazado | ✅ Rechazado |
+
+- **VE3 verificado:** en ausencia de verificación (namespace `control`, fuera del alcance de la política)
+  los cuatro escenarios se admiten y se ejecutan; el pod de A1, que pidió la etiqueta que el operador
+  cree legítima, sirve el contenido sustituto. Para la Fase 4, C1 debe ser un clúster propio.
+- **Control de A1 y A3:** antes del ataque, la misma imagen con evidencia íntegra se admite en C2 y C3,
+  lo que descarta que el rechazo se deba a otra causa.
+
 ### Recursos del laboratorio
 
 | Clúster | Contenido | Memoria |
 |---|---|---|
-| `sigstore` | Fulcio, Rekor, CT-Log, Trillian (MySQL 8.4), TUF | ~1,3 GiB |
+| `sigstore` | Fulcio, Rekor (llave persistente), CT-Log, Trillian (MySQL 8.4, credenciales fijas), TUF persistente | ~1,3 GiB |
 | `c2-kyverno` | Kyverno v1.19.1 (solo controlador de admisión, caché de verificación desactivada) | — |
-| `c3-policy-controller` | pendiente | — |
+| `c3-policy-controller` | Policy-Controller v0.13.1, TUF global hacia la instancia | ~0,9 GiB |
