@@ -79,6 +79,8 @@ especificación de la Fase 2).
 | I22 | Creación del grupo de seguridad rechazada | Error propio: la descripción contenía un apóstrofo, fuera del juego de caracteres admitido | Descripción en ASCII |
 | I23 | Los registros creados en el panel del registrador no resolvían | El dominio estaba delegado en servidores de Route 53 sin zona alojada (SERVFAIL): **delegación colgante**, vulnerable a toma de control del dominio | Zona alojada en Route 53 de la cuenta, gestionada con Terraform, con registro CAA limitado a Let's Encrypt; NS actualizados en el registrador |
 | I24 | Primer run del workflow: el job `firmar` falla en `cosign initialize` con `connection refused` en 443 | Caddy seguía detenido a la espera del DNS, y la delegación ya había propagado hacia los resolvers de GitHub antes que hacia los consultados localmente (caché negativa) | Caddy iniciado; certificados de Let's Encrypt emitidos para los cuatro nombres; job relanzado con éxito |
+| I25 | Pod de prueba sin programar: `0/1 nodes are available: 1 Too many pods` | Un nodo `t3.small` admite 11 pods con la red de VPC (límite de interfaces); la matriz dejaba todos sus pods creados | El script de la matriz elimina cada pod tras registrar el resultado; el protocolo de F4 ya lo prevé |
+| I26 | La herramienta de A3 falla al leer de ECR: `HTTP 400` | ECR redirige la descarga de blobs a una URL prefirmada de S3, que rechaza la petición si conserva la cabecera `Authorization` | La redirección se sigue sin credenciales |
 
 ### Hallazgos
 
@@ -233,7 +235,7 @@ V2 y V3 en validaciones distintas si se quiere distinguir la causa desde el mens
 | Sigstore en k3s (Fulcio, Rekor con llave persistente, CT-Log, Trillian, TUF persistente) | Desplegado; Rekor publica la llave persistente (verificado) |
 | Caddy (TLS) | Activo; certificados de Let's Encrypt para fulcio, rekor, ctlog y tuf |
 | Workflows `construir.yml` y `firma-procedencia.yml` | Funcionando (run 38834582342) |
-| `infra/sesion` (EKS ×2) | Sin aplicar |
+| `infra/sesion` (EKS ×2) | Aplicado, validado y destruido al cerrar la sesión (se recrea para la Fase 4) |
 
 ### Verificación del pipeline real (GitHub Actions → ECR → Sigstore en AWS)
 
@@ -247,3 +249,47 @@ obtenida por TUF desde `tuf.sigstore.comunidad360.site`:
   (`construir.yml`) falla; el certificado pertenece a `firma-procedencia.yml`. ✅
 - El repositorio TUF de *scaffolding* no publica un `signing_config` con las URLs públicas (no las conoce):
   se versiona en `infra/sigstore/publico/signing_config.json` y se pasa explícitamente a cosign.
+
+## 2026-10-16 — Etapa EKS: validación funcional completa
+
+### Preparación de los escenarios con el pipeline real
+
+| Escenario | Preparación | Imagen |
+|---|---|---|
+| A0 | Pipeline real (`construir` → `firma-procedencia`) | `legitima` → `sha256:cc596535…` |
+| Sin firma | Publicada desde la estación de trabajo, sin firmar | `sustituta` → `sha256:c072ed1d…` |
+| A1 | Etiqueta `a1` creada sobre la legítima y reescrita después hacia la sustituta con la API de ECR (`batch-get-image` + `put-image`) | `a1` |
+| A2 | Workflow `escenario-a2-intruso.yml`: firma válida en Rekor con su propia identidad (verificado), rechazada con la autorizada | `intruso` → `sha256:fb004a76…` |
+| A3 | Pipeline real (variantes `a3`, `a3m`); después, atestación adulterada (constructor y resumen de material) y eliminación de la original | `a3`, `a3m` |
+
+### Matriz de validación en EKS
+
+Dos rondas: **control** (A1 y A3 aún íntegros) y **ataque**.
+
+| Escenario | C1 (control / ataque) | C2 Kyverno (control / ataque) | C3 Policy-Controller (control / ataque) |
+|---|---|---|---|
+| A0 | Admite / Admite | Admite, mutado / Admite, mutado | Admite, mutado / Admite, mutado |
+| Sin firma | Admite / Admite | Rechaza / Rechaza | Rechaza / Rechaza |
+| A1 | Admite / Admite | Admite, mutado / **Rechaza** | Admite, mutado / **Rechaza** |
+| A2 | Admite / Admite | Rechaza / Rechaza | Rechaza / Rechaza |
+| A3 (constructor) | Admite / Admite | Admite, mutado / **Rechaza** | Admite, mutado / **Rechaza** |
+| A3 (material) | Admite / Admite | Admite, mutado / **Rechaza** | Admite, mutado / **Rechaza** |
+
+- **VE1 verificado:** versión de Kubernetes (1.36) y de plataforma (eks.15), tipo y número de nodos,
+  AMI (AL2023 1.36.4), subredes, acceso a la API y versiones de `vpc-cni`, `kube-proxy` y `coredns`
+  idénticos; ambos nodos en la misma zona de disponibilidad.
+- **VE3 verificado:** con `imagePullPolicy: Always`, el pod de A1 sin verificación sirve la variante sustituta.
+- **Pipeline:** construcción 17–26 s y firma más atestación 16–20 s por imagen (tres ejecuciones).
+
+### Hallazgos
+
+- **`hallazgo` H19 — la caché de imágenes del nodo enmascara A1 en ausencia de verificación.** En la ronda de
+  ataque, el pod de A1 en C1 ejecutó la imagen *legítima*: el nodo la tenía en caché bajo la etiqueta `a1`
+  desde la ronda de control y, con `IfNotPresent`, no volvió a consultar el registro. El efecto de una
+  reescritura de etiqueta depende así del estado de cada nodo: puede quedar oculto o, al revés, persistir
+  una imagen comprometida tras corregir la etiqueta. En C2 y C3 no ocurre, porque la mutación al resumen
+  hace que el nodo descargue exactamente lo verificado. Para la Fase 4, todos los escenarios usan
+  `imagePullPolicy: Always`.
+- **`hallazgo` H20 — límite de pods por nodo.** Un `t3.small` admite 11 pods con la red de VPC (I25). La
+  Fase 4 debe eliminar cada objeto entre repeticiones (ya previsto) y no puede paralelizar escenarios en
+  un mismo nodo.
