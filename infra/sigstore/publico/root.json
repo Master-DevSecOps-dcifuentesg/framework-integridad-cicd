@@ -1,0 +1,87 @@
+{
+ "signed": {
+  "_type": "root",
+  "spec_version": "1.0",
+  "version": 1,
+  "expires": "2027-04-16T01:07:27Z",
+  "keys": {
+   "452928046c22079048b47b81437597a375fc166e174bfa1a26fc92ee695a963d": {
+    "keytype": "ed25519",
+    "scheme": "ed25519",
+    "keyid_hash_algorithms": [
+     "sha256",
+     "sha512"
+    ],
+    "keyval": {
+     "public": "e420d04cadef15c00713048f91c85c6ba0764af53c22b14e2943dd04eba1af97"
+    }
+   },
+   "9264a97669e33671be6d8ded07eab8ee7585bb27fd2aad0b5a7f66a01ac18043": {
+    "keytype": "ed25519",
+    "scheme": "ed25519",
+    "keyid_hash_algorithms": [
+     "sha256",
+     "sha512"
+    ],
+    "keyval": {
+     "public": "6f5f0cb1579b37b066b4b9129b82e4fdc5d79a32cdb13fd1cf4f4809b582dc84"
+    }
+   },
+   "cccf354e293d3872b871d8ccf5920e77bd9bce6189047f897a3459faf654f66a": {
+    "keytype": "ed25519",
+    "scheme": "ed25519",
+    "keyid_hash_algorithms": [
+     "sha256",
+     "sha512"
+    ],
+    "keyval": {
+     "public": "bb7549cb3d5a4d78d41942973073e6aa82bbeb438651df9ff1b856e305d7464d"
+    }
+   },
+   "fb6d3f833d9b70b7171b4cf3647f8ae2880ef1e168efc9296352cdeaf430aba2": {
+    "keytype": "ed25519",
+    "scheme": "ed25519",
+    "keyid_hash_algorithms": [
+     "sha256",
+     "sha512"
+    ],
+    "keyval": {
+     "public": "9acba148b46da4fa4db7a3af4a88ecfbeb58a30f4d1432785b0da5bab573a178"
+    }
+   }
+  },
+  "roles": {
+   "root": {
+    "keyids": [
+     "fb6d3f833d9b70b7171b4cf3647f8ae2880ef1e168efc9296352cdeaf430aba2"
+    ],
+    "threshold": 1
+   },
+   "snapshot": {
+    "keyids": [
+     "cccf354e293d3872b871d8ccf5920e77bd9bce6189047f897a3459faf654f66a"
+    ],
+    "threshold": 1
+   },
+   "targets": {
+    "keyids": [
+     "9264a97669e33671be6d8ded07eab8ee7585bb27fd2aad0b5a7f66a01ac18043"
+    ],
+    "threshold": 1
+   },
+   "timestamp": {
+    "keyids": [
+     "452928046c22079048b47b81437597a375fc166e174bfa1a26fc92ee695a963d"
+    ],
+    "threshold": 1
+   }
+  },
+  "consistent_snapshot": true
+ },
+ "signatures": [
+  {
+   "keyid": "fb6d3f833d9b70b7171b4cf3647f8ae2880ef1e168efc9296352cdeaf430aba2",
+   "sig": "fd1cc7da814bbbf2e7a890cee587226ade6c91a473c910ecdd641025d4652607a2dcc59e16de59cb3cd6f86e5597c3382b35648133cad1efa449189f5cf26300"
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+# Valores del chart sigstore/scaffold para la instancia en AWS (EC2 con k3s).
+# Derivados de lab/sigstore/values.yaml con las mismas medidas de persistencia (bitácora, H11, I14, I15);
+# cambia el emisor OIDC aceptado por Fulcio. TLS y nombres públicos los aporta Caddy en el anfitrión.
+fulcio:
+  config:
+    contents:
+      OIDCIssuers:
+        # Único emisor aceptado: GitHub Actions. Las identidades del experimento son workflows del
+        # repositorio (el autorizado y, para A2, otro workflow del mismo repositorio).
+        https://token.actions.githubusercontent.com:
+          IssuerURL: https://token.actions.githubusercontent.com
+          ClientID: sigstore
+          Type: github-workflow
+  ctlog:
+    # El chart scaffold ya despliega su propio CT-Log.
+    enabled: false
+
+rekor:
+  server:
+    # Llave de firma persistente (scripts/lab-rekor-llave.sh). El valor por defecto, signer=memory,
+    # genera una llave nueva en cada arranque de Rekor e invalida la evidencia previa (bitácora, I15).
+    signer: /var/run/rekor-signer/rekor.key
+    signerFileSecretOptions:
+      secretName: rekor-signer-lab
+      secretMountPath: /var/run/rekor-signer
+      secretMountSubPath: rekor.key
+      privateKeySecretKey: private
+
+trillian:
+  mysql:
+    auth:
+      # Credenciales fijas en un secreto no gestionado por Helm (scripts/lab-trillian-credenciales.sh).
+      # El chart intenta conservar la contraseña entre upgrades con un lookup en el namespace del
+      # release, pero scaffold crea el secreto en trillian-system: el lookup nunca lo encuentra y cada
+      # `helm upgrade` genera una contraseña nueva que deja a Trillian sin acceso a MySQL al
+      # reiniciarse (bitácora, I14).
+      existingSecret: trillian-mysql-lab
+    # MySQL 8.4, igual que el CI de sigstore/helm-charts: MySQL 5.7 sufre OOM al arrancar
+    # en nodos kind recientes por el límite elevado de descriptores de archivo.
+    image:
+      version: sha256:763dfa45405724b466dbaf980d0410e170019afd8747650b8af878538dcea1e2
+    args: []
+    resources:
+      limits:
+        memory: 1Gi
+      requests:
+        memory: 256Mi
+    livenessProbe:
+      exec:
+        command: [mysqladmin, ping, -h, 127.0.0.1, --silent]
+      initialDelaySeconds: 90
+      timeoutSeconds: 5
+    readinessProbe:
+      exec:
+        command: [mysqladmin, ping, -h, 127.0.0.1, --silent]
+      timeoutSeconds: 5
+
+# La autoridad de sellado de tiempo no forma parte del diseño evaluado.
+tsa:
+  enabled: false
+
+# El repositorio TUF del chart se deshabilita: regenera sus llaves en cada reinicio (bitácora, I15).
+# Se despliega uno persistente con lab/sigstore/tuf.yaml.
+tuf:
+  enabled: false

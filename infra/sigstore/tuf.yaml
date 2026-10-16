@@ -1,0 +1,79 @@
+# Repositorio TUF persistente de la instancia autogestionada (reemplaza al del chart scaffold).
+#
+# El TUF del chart corre en modo init-and-serve sobre un directorio temporal: cada reinicio del pod
+# genera llaves y raíz TUF nuevas, y las políticas que embeben la raíz anterior dejan de verificar
+# (bitácora, I15). Aquí el repositorio vive en un PVC: el init container solo lo crea si no existe
+# (init-no-overwrite) y el contenedor principal lo sirve (serve). Los metadatos vencen a los 6 meses.
+#
+# Entradas: secretos fulcio-server-secret, rekor-public-key y ctlog-public-key (scripts/lab-tuf-secretos.sh).
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: tuf, namespace: tuf-system }
+---
+# El init escribe la raíz TUF en el secreto tuf-root, como el servidor original.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: tuf, namespace: tuf-system }
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "get", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: tuf, namespace: tuf-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: tuf }
+subjects: [ { kind: ServiceAccount, name: tuf, namespace: tuf-system } ]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: tuf-repositorio, namespace: tuf-system }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 64Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: tuf-server, namespace: tuf-system, labels: { app: tuf-server } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: tuf-server } }
+  template:
+    metadata: { labels: { app: tuf-server } }
+    spec:
+      serviceAccountName: tuf
+      volumes:
+        - name: repositorio
+          persistentVolumeClaim: { claimName: tuf-repositorio }
+        - name: tuf-secrets
+          projected:
+            sources:
+              - secret: { name: ctlog-public-key,     items: [ { key: public, path: ctfe.pub } ] }
+              - secret: { name: fulcio-server-secret, items: [ { key: cert,   path: fulcio_v1.crt.pem } ] }
+              - secret: { name: rekor-public-key,     items: [ { key: key,    path: rekor.pub } ] }
+      initContainers:
+        - name: init
+          image: ghcr.io/sigstore/scaffolding/server@sha256:ae8eb69c7b7065456370c7025ff781487704352d73231b08d16b525b0cb16b54
+          args: ["--mode=init-no-overwrite", "--target-dir=/repositorio"]
+          env: [ { name: NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } } ]
+          volumeMounts:
+            - { name: repositorio, mountPath: /repositorio }
+            - { name: tuf-secrets, mountPath: /var/run/tuf-secrets, readOnly: true }
+      containers:
+        - name: tuf
+          image: ghcr.io/sigstore/scaffolding/server@sha256:ae8eb69c7b7065456370c7025ff781487704352d73231b08d16b525b0cb16b54
+          args: ["--mode=serve", "--target-dir=/repositorio"]
+          env: [ { name: NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } } ]
+          ports: [ { containerPort: 8080 } ]
+          readinessProbe: { httpGet: { port: 8080, path: / }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: repositorio, mountPath: /repositorio, readOnly: true }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tuf-server, namespace: tuf-system }
+spec:
+  type: NodePort
+  selector: { app: tuf-server }
+  ports: [ { name: http, port: 80, targetPort: 8080, nodePort: 30083 } ]

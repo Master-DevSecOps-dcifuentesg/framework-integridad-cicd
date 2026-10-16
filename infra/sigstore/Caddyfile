@@ -1,0 +1,18 @@
+# Terminación TLS de la instancia autogestionada de Sigstore (certificados de Let's Encrypt, HTTP-01).
+# Cada nombre reenvía al NodePort del servicio correspondiente en k3s; los NodePort no están expuestos a
+# internet (el grupo de seguridad solo admite 80 y 443).
+fulcio.sigstore.comunidad360.site {
+	reverse_proxy 127.0.0.1:30080
+}
+
+rekor.sigstore.comunidad360.site {
+	reverse_proxy 127.0.0.1:30081
+}
+
+ctlog.sigstore.comunidad360.site {
+	reverse_proxy 127.0.0.1:30082
+}
+
+tuf.sigstore.comunidad360.site {
+	reverse_proxy 127.0.0.1:30083
+}

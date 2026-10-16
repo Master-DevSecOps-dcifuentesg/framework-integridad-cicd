@@ -1,0 +1,1 @@
+acceso_api_cidrs = ["<IP pública de la estación de trabajo>/32"]  # curl -fsS https://checkip.amazonaws.com

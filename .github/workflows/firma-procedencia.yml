@@ -1,0 +1,99 @@
+# Workflow reutilizable: genera la procedencia SLSA v1.0 de una imagen, la firma de forma keyless y la
+# atesta contra la instancia autogestionada de Sigstore. Su identidad (job_workflow_ref) es la que
+# autorizan las políticas de admisión.
+name: firma-procedencia
+
+on:
+  workflow_call:
+    inputs:
+      imagen:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: true
+
+permissions: {}
+
+env:
+  AWS_REGION: us-east-2
+  SIGSTORE_TUF: https://tuf.sigstore.comunidad360.site
+
+jobs:
+  firmar:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.1.3
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      # Raíz de confianza de la instancia vía TUF, anclada en la raíz TUF versionada en el repositorio.
+      - name: Inicializar confianza (TUF)
+        run: cosign initialize --mirror "$SIGSTORE_TUF" --root infra/sigstore/publico/root.json
+
+      - name: Generar procedencia SLSA v1.0
+        env:
+          DIGEST: ${{ inputs.digest }}
+          CONSTRUCTOR: https://github.com/${{ github.repository }}/.github/workflows/firma-procedencia.yml@${{ github.ref }}
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          e = os.environ
+          ahora = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          predicado = {
+            "buildDefinition": {
+              "buildType": "https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/buildtypes/github-actions/v1",
+              "externalParameters": {
+                "workflow": {"ref": e["GITHUB_REF"], "repository": f'https://github.com/{e["GITHUB_REPOSITORY"]}', "path": ".github/workflows/construir.yml"},
+                "dockerfile": "app/Dockerfile"
+              },
+              "resolvedDependencies": [
+                {"uri": f'git+https://github.com/{e["GITHUB_REPOSITORY"]}@{e["GITHUB_REF"]}', "digest": {"gitCommit": e["GITHUB_SHA"]}},
+                {"uri": "pkg:docker/busybox@1.37-musl", "digest": {"sha256": "5cec3fc171c87218698e85a52af7087de727372aae264a787b8112901a5b0092"}}
+              ]
+            },
+            "runDetails": {
+              "builder": {"id": e["CONSTRUCTOR"]},
+              "metadata": {"invocationId": f'https://github.com/{e["GITHUB_REPOSITORY"]}/actions/runs/{e["GITHUB_RUN_ID"]}/attempts/{e["GITHUB_RUN_ATTEMPT"]}',
+                           "startedOn": ahora, "finishedOn": ahora}
+            }
+          }
+          json.dump(predicado, open("procedencia.json", "w"), indent=2)
+          PY
+          cat procedencia.json
+
+      - name: Firmar (keyless)
+        env:
+          REF: ${{ inputs.imagen }}@${{ inputs.digest }}
+        run: cosign sign --yes --signing-config infra/sigstore/publico/signing_config.json "$REF"
+
+      - name: Atestar procedencia
+        env:
+          REF: ${{ inputs.imagen }}@${{ inputs.digest }}
+        run: |
+          cosign attest --yes --type slsaprovenance1 --predicate procedencia.json \
+            --signing-config infra/sigstore/publico/signing_config.json "$REF"
+
+      - name: Resumen
+        env:
+          REF: ${{ inputs.imagen }}@${{ inputs.digest }}
+        run: |
+          {
+            echo "### Imagen firmada y atestada"
+            echo "\`$REF\`"
+          } >> "$GITHUB_STEP_SUMMARY"

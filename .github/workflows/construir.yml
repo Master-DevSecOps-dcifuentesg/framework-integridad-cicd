@@ -1,0 +1,79 @@
+# Pipeline CI/CD de referencia (capa 1 del framework).
+#
+# El job `construir` construye la imagen y la publica en ECR. La procedencia y la firma NO las produce este
+# job: las produce el workflow reutilizable `firma-procedencia.yml`, en un job separado. Fulcio emite el
+# certificado a nombre de ese workflow reutilizable (job_workflow_ref), que el job de construcción no
+# puede modificar: es el mecanismo de aislamiento que usa slsa-github-generator para SLSA L3.
+name: construir
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/construir.yml", ".github/workflows/firma-procedencia.yml"]
+  workflow_dispatch:
+    inputs:
+      variante:
+        description: Variante de la aplicación (legitima, sustituta, a3…)
+        default: legitima
+
+permissions: {}
+
+env:
+  AWS_REGION: us-east-2
+  REPOSITORIO: app-referencia
+
+jobs:
+  construir:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      imagen: ${{ steps.publicar.outputs.imagen }}
+      digest: ${{ steps.publicar.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Credencial de publicación en ECR: llave de un usuario IAM con alcance mínimo. La organización de la
+      # cuenta prohíbe OIDC entre GitHub y AWS (docs/fase-3/bitacora.md). La firma sigue siendo keyless.
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@03f1aad4c6c7ffd436567f42f9384779290529bd # v2.1.7
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: construccion
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          push: true
+          build-args: VARIANTE=${{ inputs.variante || 'legitima' }}
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.REPOSITORIO }}:${{ github.sha }}
+          # Sin atestaciones propias de buildx: la procedencia la produce el workflow reutilizable.
+          provenance: false
+          sbom: false
+
+      - id: publicar
+        env:
+          REGISTRO: ${{ steps.ecr.outputs.registry }}
+          DIGEST: ${{ steps.construccion.outputs.digest }}
+        run: |
+          echo "imagen=$REGISTRO/$REPOSITORIO" >> "$GITHUB_OUTPUT"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  firmar:
+    needs: construir
+    permissions:
+      contents: read
+      id-token: write   # token OIDC para Fulcio
+    uses: ./.github/workflows/firma-procedencia.yml
+    with:
+      imagen: ${{ needs.construir.outputs.imagen }}
+      digest: ${{ needs.construir.outputs.digest }}
+    secrets: inherit
