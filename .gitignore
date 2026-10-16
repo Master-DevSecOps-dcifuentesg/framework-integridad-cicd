@@ -46,3 +46,4 @@ lab/policy-controller/*.generada.yaml
 # Planes de Terraform guardados
 *.plan
 infra/.trust/
+infra/politicas/*.generada.yaml

@@ -1,0 +1,13 @@
+# Kyverno 1.19.1 (chart 3.9.1), condición C2 en EKS. Igual que el laboratorio salvo la confianza en la CA
+# del registro: ECR usa una CA pública, así que no se reemplaza el almacén de certificados.
+admissionController:
+  replicas: 1
+  container:
+    extraArgs:
+      imageVerifyCacheEnabled: "false"
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+reportsController:
+  enabled: false

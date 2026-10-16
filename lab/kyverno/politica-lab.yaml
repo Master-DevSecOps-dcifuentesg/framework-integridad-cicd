@@ -8,8 +8,8 @@
 # (docs/fase-3/bitacora.md, hallazgos H1, H4, H6 y H7):
 #   - ImageValidatingPolicy (policies.kyverno.io) en lugar de ClusterPolicy (kyverno.io/v1),
 #     obsoleta desde Kyverno v1.19.
-#   - Material de confianza declarado en la política (tuf), simétrico con el TrustRoot de
-#     Policy-Controller; no requiere TUF global en el controlador.
+#   - Material de confianza declarado en la política (tuf). Mismo repositorio TUF que C3, que lo declara
+#     a nivel del controlador (bitácora, H15).
 #   - Condiciones sobre el predicado en CEL (antes JMESPath).
 apiVersion: policies.kyverno.io/v1beta1
 kind: ImageValidatingPolicy

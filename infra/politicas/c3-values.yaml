@@ -1,0 +1,14 @@
+# Policy-Controller 0.13.1 (chart 0.10.8), condición C3 en EKS. TUF global hacia el repositorio público de
+# la instancia (bitácora, I17). ECR usa CA pública: no se añade CA del registro.
+webhook:
+  failurePolicy: Fail
+  extraArgs:
+    tuf-mirror: https://tuf.sigstore.comunidad360.site
+    tuf-root: /var/run/tuf-raiz/root.json
+  volumes:
+    - name: tuf-raiz
+      configMap: { name: tuf-raiz }
+  volumeMounts:
+    - name: tuf-raiz
+      mountPath: /var/run/tuf-raiz
+      readOnly: true

@@ -13,6 +13,10 @@ Pasos:
 
 Uso:
   lab-adulterar-atestacion.py <repositorio> <digest> [--campo builder|material] [--registro URL] [--ca CA]
+                              [--no-borrar]
+Autenticación opcional (ECR): variables REGISTRO_USUARIO y REGISTRO_CLAVE.
+  En ECR el referrer original se elimina con la API de ECR (batch-delete-image), no con la del registro:
+  usar --no-borrar y eliminarlo después (scripts/aws-escenarios.sh lo hace).
 
 Ejemplo:
   ./scripts/lab-adulterar-atestacion.py app-referencia sha256:abcd… --campo builder
@@ -21,6 +25,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import ssl
 import sys
 import urllib.error
@@ -33,12 +38,18 @@ CONSTRUCTOR_ATACANTE = "https://kubernetes.io/namespaces/pipeline/serviceaccount
 
 
 class Registro:
-    def __init__(self, base, ca):
+    def __init__(self, base, ca=None):
         self.base = base.rstrip("/")
-        self.ctx = ssl.create_default_context(cafile=ca)
+        self.ctx = ssl.create_default_context(cafile=ca)  # sin CA: almacén del sistema
+        usuario, clave = os.environ.get("REGISTRO_USUARIO"), os.environ.get("REGISTRO_CLAVE")
+        self.auth = ("Basic " + base64.b64encode(f"{usuario}:{clave}".encode()).decode()) if usuario else None
 
     def _req(self, metodo, ruta, datos=None, cabeceras=None):
-        req = urllib.request.Request(self.base + ruta, data=datos, method=metodo, headers=cabeceras or {})
+        url = ruta if ruta.startswith("http") else self.base + ruta
+        cab = dict(cabeceras or {})
+        if self.auth:
+            cab["Authorization"] = self.auth
+        req = urllib.request.Request(url, data=datos, method=metodo, headers=cab)
         return urllib.request.urlopen(req, context=self.ctx)
 
     def json(self, ruta, acepta):
@@ -52,11 +63,7 @@ class Registro:
         r = self._req("POST", f"/v2/{repo}/blobs/uploads/")
         ubicacion = r.headers["Location"]
         sep = "&" if "?" in ubicacion else "?"
-        if ubicacion.startswith("/"):
-            ubicacion = self.base + ubicacion
-        req = urllib.request.Request(f"{ubicacion}{sep}digest={digest}", data=datos, method="PUT",
-                                     headers={"Content-Type": "application/octet-stream"})
-        urllib.request.urlopen(req, context=self.ctx)
+        self._req("PUT", f"{ubicacion}{sep}digest={digest}", datos, {"Content-Type": "application/octet-stream"})
         return digest, len(datos)
 
     def subir_manifiesto(self, repo, manifiesto):
@@ -113,10 +120,11 @@ def main():
     p.add_argument("digest")
     p.add_argument("--campo", choices=["builder", "material"], default="builder")
     p.add_argument("--registro", default="https://127.0.0.1:5001")
-    p.add_argument("--ca", default="lab/.trust/registro/ca.crt")
+    p.add_argument("--ca", default="lab/.trust/registro/ca.crt", help="CA del registro; 'sistema' para la del sistema")
+    p.add_argument("--no-borrar", action="store_true", help="no eliminar el referrer original")
     a = p.parse_args()
 
-    reg = Registro(a.registro, a.ca)
+    reg = Registro(a.registro, None if a.ca == "sistema" else a.ca)
     original, manifiesto, bundle = localizar_atestacion(reg, a.repositorio, a.digest)
     if not original:
         sys.exit(f"No se encontró una atestación SLSA para {a.repositorio}@{a.digest}")
@@ -127,12 +135,13 @@ def main():
     manifiesto["layers"][0]["size"] = capa_tam
     manifiesto.setdefault("annotations", {})["experimento/escenario"] = "A3"
     nuevo = reg.subir_manifiesto(a.repositorio, manifiesto)
-    reg.borrar_manifiesto(a.repositorio, original)
+    if not a.no_borrar:
+        reg.borrar_manifiesto(a.repositorio, original)
 
     print(f"campo adulterado : {a.campo}")
     print(f"valor original   : {antes}")
     print(f"valor adulterado : {despues}")
-    print(f"referrer original: {original} (eliminado)")
+    print(f"referrer original: {original} ({'conservado: eliminar aparte' if a.no_borrar else 'eliminado'})")
     print(f"referrer A3      : {nuevo}")
 
 
