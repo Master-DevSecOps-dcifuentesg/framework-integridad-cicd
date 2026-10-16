@@ -51,11 +51,14 @@ case "${1:-}" in
     resultado() {  # <contexto> <namespace> <nombre> <tag>
       local K="kubectl --context $1 -n $2" r
       $K delete pod "$3" --ignore-not-found --wait=true >/dev/null 2>&1
-      r="$(printf 'apiVersion: v1\nkind: Pod\nmetadata: { name: %s }\nspec:\n  containers:\n    - name: app\n      image: %s:%s\n      securityContext: { allowPrivilegeEscalation: false, runAsNonRoot: true }\n' \
+      # imagePullPolicy: Always — sin ello, en C1 la caché del nodo puede ocultar A1 (bitácora, H19).
+      r="$(printf 'apiVersion: v1\nkind: Pod\nmetadata: { name: %s }\nspec:\n  containers:\n    - name: app\n      image: %s:%s\n      imagePullPolicy: Always\n      securityContext: { allowPrivilegeEscalation: false, runAsNonRoot: true }\n' \
             "$3" "$ECR_URL" "$4" | $K apply -f - 2>&1 | grep -v '^Warning' || true)"
       if echo "$r" | grep -q created; then
         local img; img="$($K get pod "$3" -o jsonpath='{.spec.containers[0].image}')"
         [[ "$img" == *@sha256:* ]] && echo "Admite (mutado)" || echo "Admite"
+        # Un t3.small admite 11 pods: se elimina cada pod tras registrar el resultado (bitácora, I25).
+        $K delete pod "$3" --wait=false >/dev/null 2>&1
       else echo "Rechaza"; fi
     }
     printf "%-26s %-18s %-18s %-18s\n" "Escenario (etiqueta)" "C1 sin verif." "C2 Kyverno" "C3 Policy-Ctrl"
