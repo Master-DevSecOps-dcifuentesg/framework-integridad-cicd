@@ -56,7 +56,20 @@ class Registro:
         return json.load(self._req("GET", ruta, cabeceras={"Accept": acepta}))
 
     def blob(self, repo, digest):
-        return self._req("GET", f"/v2/{repo}/blobs/{digest}").read()
+        # ECR responde con una redirección a una URL prefirmada de S3, que rechaza la petición si además
+        # lleva la cabecera Authorization: se sigue la redirección sin credenciales.
+        class SinRedireccion(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        cab = {"Authorization": self.auth} if self.auth else {}
+        req = urllib.request.Request(f"{self.base}/v2/{repo}/blobs/{digest}", headers=cab)
+        abridor = urllib.request.build_opener(SinRedireccion, urllib.request.HTTPSHandler(context=self.ctx))
+        try:
+            return abridor.open(req).read()
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308):
+                return urllib.request.urlopen(e.headers["Location"], context=self.ctx).read()
+            raise
 
     def subir_blob(self, repo, datos):
         digest = "sha256:" + hashlib.sha256(datos).hexdigest()
