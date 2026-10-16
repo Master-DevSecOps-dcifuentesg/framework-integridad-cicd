@@ -78,6 +78,7 @@ especificación de la Fase 2).
 | I21 | `RunInstances`: `The specified instance type is not eligible for Free Tier` | La cuenta está en el plan gratuito de AWS (USD 100 de crédito), que solo admite tipos elegibles | Sigstore en `c7i-flex.large` (4 GiB) en lugar de `t3.medium`; nodos EKS en `t3.small` (elegible) |
 | I22 | Creación del grupo de seguridad rechazada | Error propio: la descripción contenía un apóstrofo, fuera del juego de caracteres admitido | Descripción en ASCII |
 | I23 | Los registros creados en el panel del registrador no resolvían | El dominio estaba delegado en servidores de Route 53 sin zona alojada (SERVFAIL): **delegación colgante**, vulnerable a toma de control del dominio | Zona alojada en Route 53 de la cuenta, gestionada con Terraform, con registro CAA limitado a Let's Encrypt; NS actualizados en el registrador |
+| I24 | Primer run del workflow: el job `firmar` falla en `cosign initialize` con `connection refused` en 443 | Caddy seguía detenido a la espera del DNS, y la delegación ya había propagado hacia los resolvers de GitHub antes que hacia los consultados localmente (caché negativa) | Caddy iniciado; certificados de Let's Encrypt emitidos para los cuatro nombres; job relanzado con éxito |
 
 ### Hallazgos
 
@@ -230,6 +231,19 @@ V2 y V3 en validaciones distintas si se quiere distinguir la causa desde el mens
 |---|---|
 | `infra/base` (VPC, ECR, EC2 de Sigstore, usuario de publicación, zona DNS) | Desplegado |
 | Sigstore en k3s (Fulcio, Rekor con llave persistente, CT-Log, Trillian, TUF persistente) | Desplegado; Rekor publica la llave persistente (verificado) |
-| Caddy (TLS) | Instalado, pendiente de que propague la delegación DNS |
-| Workflows `construir.yml` y `firma-procedencia.yml` | Escritos, sin ejecutar |
+| Caddy (TLS) | Activo; certificados de Let's Encrypt para fulcio, rekor, ctlog y tuf |
+| Workflows `construir.yml` y `firma-procedencia.yml` | Funcionando (run 38834582342) |
 | `infra/sesion` (EKS ×2) | Sin aplicar |
+
+### Verificación del pipeline real (GitHub Actions → ECR → Sigstore en AWS)
+
+Imagen `…/app-referencia@sha256:cc596535…`, verificada desde la estación de trabajo contra la raíz
+obtenida por TUF desde `tuf.sigstore.comunidad360.site`:
+
+- Firma keyless válida, emitida por la CA de la instancia e incluida en Rekor. ✅
+- Atestación SLSA v1.0 con `subject` igual al digest, `builder.id` del workflow reutilizable e
+  `invocationId` de la ejecución concreta. ✅
+- **Aislamiento del firmante:** la verificación exigiendo la identidad del job de construcción
+  (`construir.yml`) falla; el certificado pertenece a `firma-procedencia.yml`. ✅
+- El repositorio TUF de *scaffolding* no publica un `signing_config` con las URLs públicas (no las conoce):
+  se versiona en `infra/sigstore/publico/signing_config.json` y se pasa explícitamente a cosign.
