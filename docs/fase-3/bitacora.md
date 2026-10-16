@@ -73,6 +73,11 @@ especificación de la Fase 2).
 | I16 | Python 3.14 rechaza la CA del laboratorio: `CA cert does not include key usage extension` | La CA se generó sin `keyUsage`; Go y curl la aceptaban, pero los verificadores X.509 estrictos no | CA regenerada con `basicConstraints`, `keyUsage` y SKI/AKI; redistribuida a registro, nodos, Kyverno, Policy-Controller y pipeline |
 | I17 | C3 rechaza A0: `failed to verify log inclusion: not enough verified log entries from transparency log: 0 < 1` | **Defecto de Policy-Controller** (v0.13.1 y v0.15.1, también en la rama principal): al reconciliar un `TrustRoot` —con `sigstoreKeys`, TUF remoto o *mirror* local— guarda el `LogId` de Rekor y CT-Log como `[]byte(hex)`, los 64 bytes ASCII del hash en hexadecimal, en lugar de los 32 bytes crudos. Con `signatureFormat: bundle` y `trustRootRef`, la verificación construye el material con `NewTrustedRootFromProtobuf` sobre esos `LogId`, que nunca coinciden con el de los *bundles*. Verificado comparando el `logId` del *bundle* (`J/BWVnQ2…`) con el del ConfigMap `config-sigstore-keys` (`27f05656…` en ASCII) | Autoridad keyless **sin** `trustRootRef` y TUF global del webhook (`--tuf-mirror`, `--tuf-root`) apuntando al repositorio de la instancia: en esa ruta lee `trusted_root.json` directamente. Candidato a reporte al proyecto |
 | I18 | `kind create cluster` falla en `kubeadm init` al crear el tercer clúster: `too many open files` | Límite de *inotify* del host (`max_user_instances=128`); problema conocido de kind con varios clústeres | `fs.inotify.max_user_instances=512`, `max_user_watches=524288` (persistido en `/etc/sysctl.d/99-kind.conf`) |
+| I19 | Instalación nueva del chart `scaffold` falla: `Namespace "rekor-system" exists and cannot be imported into the current release` | Los scripts de secretos persistentes (I14, I15) crean los namespaces antes de instalar el chart, y Helm no adopta recursos sin sus metadatos | `scripts/lab-namespaces-helm.sh` marca los namespaces como adoptables; ocurrió por primera vez en la instalación en AWS, la primera desde cero |
+| I20 | `iam:CreateOpenIDConnectProvider` denegado | La cuenta pertenece a una organización de AWS cuya política de control de servicios (SCP) lo prohíbe con denegación explícita; afecta al OIDC entre GitHub y AWS y a IRSA en EKS | Publicación en ECR con la llave de un usuario IAM de alcance mínimo, guardada como secreto de GitHub (`scripts/aws-llave-publicacion.sh`); IRSA deshabilitado |
+| I21 | `RunInstances`: `The specified instance type is not eligible for Free Tier` | La cuenta está en el plan gratuito de AWS (USD 100 de crédito), que solo admite tipos elegibles | Sigstore en `c7i-flex.large` (4 GiB) en lugar de `t3.medium`; nodos EKS en `t3.small` (elegible) |
+| I22 | Creación del grupo de seguridad rechazada | Error propio: la descripción contenía un apóstrofo, fuera del juego de caracteres admitido | Descripción en ASCII |
+| I23 | Los registros creados en el panel del registrador no resolvían | El dominio estaba delegado en servidores de Route 53 sin zona alojada (SERVFAIL): **delegación colgante**, vulnerable a toma de control del dominio | Zona alojada en Route 53 de la cuenta, gestionada con Terraform, con registro CAA limitado a Let's Encrypt; NS actualizados en el registrador |
 
 ### Hallazgos
 
@@ -188,3 +193,43 @@ V2 y V3 en validaciones distintas si se quiere distinguir la causa desde el mens
 | `sigstore` | Fulcio, Rekor (llave persistente), CT-Log, Trillian (MySQL 8.4, credenciales fijas), TUF persistente | ~1,3 GiB |
 | `c2-kyverno` | Kyverno v1.19.1 (solo controlador de admisión, caché de verificación desactivada) | — |
 | `c3-policy-controller` | Policy-Controller v0.13.1, TUF global hacia la instancia | ~0,9 GiB |
+
+## 2026-10-15 — Etapa AWS: infraestructura base e instancia pública de Sigstore
+
+### Decisiones
+
+- **`decisión`** Infraestructura en dos *stacks* de Terraform (`infra/`): `base`, permanente, con la VPC
+  (solo subredes públicas, sin NAT), ECR, la EC2 de Sigstore con IP elástica y la zona DNS; y `sesion`,
+  efímero, con los dos clústeres EKS. La EC2 de Sigstore se detiene entre sesiones en lugar de
+  destruirse, para conservar sus llaves (H11). Presupuesto de USD 60/mes con alertas al 50/80/100 %.
+- **`decisión`** Sigstore en una EC2 con k3s, fuera de los clústeres de C2 y C3, reutilizando los charts y
+  scripts del laboratorio. Administración por SSM (sin SSH) y acceso a la API de k3s por túnel SSM.
+  TLS con Caddy y certificados de Let's Encrypt.
+- **`decisión`** Registro ECR: implementa la API de *referrers* de OCI 1.1 (verificado: HTTP 200).
+- **`decisión`** Workflow de GitHub Actions con la procedencia y la firma en un workflow reutilizable
+  separado del de construcción (`firma-procedencia.yml`): Fulcio emite el certificado a nombre de ese
+  workflow, que el job de construcción no puede modificar. Es una **aproximación** a SLSA L3: a diferencia
+  de `slsa-github-generator`, el generador reside en el mismo repositorio, de modo que quien controla el
+  repositorio sí puede alterarlo.
+
+### Hallazgos
+
+- **`hallazgo` H16 — GHCR no implementa la API de *referrers* de OCI 1.1** (HTTP 404, verificado contra
+  una imagen pública). El registro nativo de GitHub es incompatible con la verificación de *bundles* de
+  cosign 3 en Kyverno (I9): el registro condiciona la elección de toda la cadena.
+- **`hallazgo` H17 — los controles organizacionales pueden forzar credenciales de larga duración.** La
+  SCP que prohíbe OIDC obligó a publicar con una llave estática, justo la práctica que el framework busca
+  eliminar (OWASP CICD-SEC-6). La firma sigue siendo keyless, pero el acceso al registro no: un adversario
+  con esa llave podría ejecutar A1. Barrera de adopción ajena a la tecnología, para la Fase 5.
+- **`hallazgo` H18 — restricciones del plan gratuito.** Solo tipos de instancia elegibles y USD 100 de
+  crédito; condiciona el dimensionamiento (I21) y obliga a crear y destruir los clústeres por sesión.
+
+### Estado
+
+| Componente | Estado |
+|---|---|
+| `infra/base` (VPC, ECR, EC2 de Sigstore, usuario de publicación, zona DNS) | Desplegado |
+| Sigstore en k3s (Fulcio, Rekor con llave persistente, CT-Log, Trillian, TUF persistente) | Desplegado; Rekor publica la llave persistente (verificado) |
+| Caddy (TLS) | Instalado, pendiente de que propague la delegación DNS |
+| Workflows `construir.yml` y `firma-procedencia.yml` | Escritos, sin ejecutar |
+| `infra/sesion` (EKS ×2) | Sin aplicar |
