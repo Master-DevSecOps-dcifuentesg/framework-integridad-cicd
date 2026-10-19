@@ -1,0 +1,27 @@
+# Job del cliente de medición. El script y el plan se montan desde ConfigMaps creados por
+# scripts/aws-experimento.sh. backoffLimit 0: una corrida fallida no se repite sola.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: medicion, namespace: medicion }
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      serviceAccountName: cliente-medicion
+      restartPolicy: Never
+      containers:
+        - name: cliente
+          image: python:3.13-slim@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f
+          command: ["python3", "-u", "/app/cliente.py"]
+          env:
+            - name: PLAN
+              valueFrom: { configMapKeyRef: { name: plan-medicion, key: plan.json } }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext: { runAsNonRoot: true, runAsUser: 65534, allowPrivilegeEscalation: false }
+          volumeMounts: [ { name: app, mountPath: /app, readOnly: true } ]
+      volumes:
+        - name: app
+          configMap: { name: cliente-medicion }

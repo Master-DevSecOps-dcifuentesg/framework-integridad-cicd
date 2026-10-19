@@ -1,0 +1,44 @@
+# Identidad del cliente de medición. Solo puede crear pods (en seco) en los namespaces del experimento y
+# leer las métricas y la versión del API server.
+apiVersion: v1
+kind: Namespace
+metadata: { name: medicion }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: cliente-medicion, namespace: medicion }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: cliente-medicion }
+rules:
+  - nonResourceURLs: ["/metrics", "/version"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: cliente-medicion }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cliente-medicion }
+subjects: [ { kind: ServiceAccount, name: cliente-medicion, namespace: medicion } ]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: crear-pods, namespace: experimento }
+rules: [ { apiGroups: [""], resources: ["pods"], verbs: ["create"] } ]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: cliente-medicion, namespace: experimento }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: crear-pods }
+subjects: [ { kind: ServiceAccount, name: cliente-medicion, namespace: medicion } ]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: crear-pods, namespace: control }
+rules: [ { apiGroups: [""], resources: ["pods"], verbs: ["create"] } ]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: cliente-medicion, namespace: control }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: crear-pods }
+subjects: [ { kind: ServiceAccount, name: cliente-medicion, namespace: medicion } ]
