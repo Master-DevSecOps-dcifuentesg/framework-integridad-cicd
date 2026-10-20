@@ -5,6 +5,16 @@ admissionController:
   container:
     extraArgs:
       imageVerifyCacheEnabled: "false"
+  # El ayudante de credenciales de ECR (credentials.providers: amazon) guarda el token en /.ecr; con el
+  # sistema de archivos raíz de solo lectura no puede hacerlo y pide un token nuevo en cada operación contra
+  # el registro (≈1 s extra por admisión, hallazgo H21). Se le da un directorio escribible. La caché de
+  # resultados de verificación sigue desactivada: cada admisión verifica firma y atestación completas.
+  extraVolumes:
+    - name: cache-ecr
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: cache-ecr
+      mountPath: /.ecr
 backgroundController:
   enabled: false
 cleanupController:
