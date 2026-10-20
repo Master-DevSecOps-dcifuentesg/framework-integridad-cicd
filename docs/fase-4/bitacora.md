@@ -74,3 +74,33 @@ de incidencias y hallazgos continúa la de esa bitácora.
   Mann-Whitney p = 0,009, δ de Cliff = −0,70. Ambos clústeres son idénticos en configuración; la
   diferencia es ruido de plano de control administrado. Justifica medir la sobrecarga contra el C1 del
   mismo clúster y no comparar latencias absolutas entre clústeres.
+
+---
+
+## 2026-10-20 — Corrida confirmatoria `corrida-1` (semilla 4; orden c2 → c3)
+
+2000 peticiones (1000 por clúster), 80 de calentamiento, **0 exclusiones**. Datos en
+`experiments/datos/corrida-1/`, análisis en `experiments/resultados/corrida-1/` (`informe.md`,
+`resumen.json`, `latencia-ecdf.png`). Duración: ≈ 13 min el clúster C2 y ≈ 6 min el C3.
+
+- **RQ1.** C2 y C3 rechazan 60/60 en A1, A2 y A3: tasa 1,000, IC95 % Wilson [0,940; 1,000], cota inferior
+  unilateral 0,957 > 0,95, binomial exacta p = 0,046 < 0,05. Falsos positivos 0/300 en ambos (cota
+  superior 95 % 0,0089 < 0,01). C1 admite 480/480 en cada clúster (VE3). A0 mutado al resumen 300/300.
+- **RQ2 (A0, ms).** C2: p50 1187,6, **p95 1285,2** [1271,1; 1307,4], p99 1359,2. C3: p50 317,0,
+  **p95 415,4** [402,0; 451,6], p99 570,1. Sobrecosto Δp95 frente al C1 del mismo clúster: C2 1253,5,
+  C3 361,4. C3 cumple RNF1 (p95 < 500 ms); C2 no (H22). Histograma: 0/300 admisiones de C2 y 299/300 de C3
+  con el webhook validante en la cubeta ≤ 0,5 s, coherente con la medida del cliente.
+- **RQ3.** Latencia A0 C2 vs C3: Mann-Whitney p = 1,1·10⁻⁹⁹, δ de Cliff = 1,000 (separación total).
+  Detección A1/A2/A3: Fisher p = 1 (sin diferencia). Línea base C1@c2 vs C1@c3: p = 0,23, δ = 0,06 (sin
+  diferencia, a diferencia del piloto, H24).
+- **Motivos de rechazo.** Kyverno devuelve el mensaje CEL de la política (A1 y A2 indistinguibles: «la
+  imagen no está firmada por la identidad autorizada»; A3: «falta la atestación…»). Policy-Controller
+  devuelve el error de verificación detallado por autoridad.
+
+### Incidencias
+
+- **`incidencia` I28 — Falso positivo del control «verificador invocado en C1».** El análisis contaba
+  cualquier webhook con «kyverno» en el nombre y marcó 7 repeticiones de C1@c2; todas eran
+  `monitor-webhooks.kyverno.svc`, que Kyverno dispara con su propio latido y que cayó entre dos lecturas
+  del histograma (latencias de ≈ 11 ms, imagen sin mutar). El control se restringe a los webhooks de
+  verificación (`ivpol.*`, `policy.sigstore.dev`): 0 invocaciones.

@@ -10,3 +10,14 @@ corrida corrida-1, semilla 4, modo completa, orden: c2-kyverno c3-policy-control
     ('C2', 'A2', 0) 60
     ('C2', 'A3', 0) 60
 [c3-policy-controller] Job lanzado; esperando…
+  1000 repeticiones, excluidas: 0
+    ('C1', 'A0', 1) 300
+    ('C1', 'A1', 1) 60
+    ('C1', 'A2', 1) 60
+    ('C1', 'A3', 1) 60
+    ('C3', 'A0', 1) 300
+    ('C3', 'A1', 0) 60
+    ('C3', 'A2', 0) 60
+    ('C3', 'A3', 0) 60
+datos en experiments/datos/corrida-1/
+exit=0

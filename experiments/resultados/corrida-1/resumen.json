@@ -1,0 +1,410 @@
+{
+  "corridas": [
+    "corrida-1"
+  ],
+  "n_total": 2000,
+  "n_calentamiento": 80,
+  "n_excluidas": 0,
+  "motivos_exclusion": [],
+  "n_analizadas": 1920,
+  "rq1": [
+    {
+      "grupo": "C2",
+      "escenario": "A1",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "a1": {
+          "n": 60,
+          "detectados": 60
+        }
+      }
+    },
+    {
+      "grupo": "C2",
+      "escenario": "A2",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "intruso": {
+          "n": 60,
+          "detectados": 60
+        }
+      }
+    },
+    {
+      "grupo": "C2",
+      "escenario": "A3",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "a3": {
+          "n": 30,
+          "detectados": 30
+        },
+        "a3m": {
+          "n": 30,
+          "detectados": 30
+        }
+      }
+    },
+    {
+      "grupo": "C3",
+      "escenario": "A1",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "a1": {
+          "n": 60,
+          "detectados": 60
+        }
+      }
+    },
+    {
+      "grupo": "C3",
+      "escenario": "A2",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "intruso": {
+          "n": 60,
+          "detectados": 60
+        }
+      }
+    },
+    {
+      "grupo": "C3",
+      "escenario": "A3",
+      "n": 60,
+      "detectados": 60,
+      "tasa": 1.0,
+      "ic95_wilson": [
+        0.9398260695220669,
+        0.9999999999999999
+      ],
+      "cota_inferior_95_unilateral": 0.9568508734905279,
+      "p_binomial_mayor_que_0.95": 0.04606979898695195,
+      "variantes": {
+        "a3": {
+          "n": 30,
+          "detectados": 30
+        },
+        "a3m": {
+          "n": 30,
+          "detectados": 30
+        }
+      }
+    }
+  ],
+  "falsos_positivos": [
+    {
+      "grupo": "C2",
+      "n": 300,
+      "falsos_positivos": 0,
+      "tasa": 0.0,
+      "cota_superior_95_unilateral": 0.008938371645013963,
+      "p_binomial_menor_que_0.01": 0.049040894071285854
+    },
+    {
+      "grupo": "C3",
+      "n": 300,
+      "falsos_positivos": 0,
+      "tasa": 0.0,
+      "cota_superior_95_unilateral": 0.008938371645013963,
+      "p_binomial_menor_que_0.01": 0.049040894071285854
+    }
+  ],
+  "ve3": [
+    {
+      "grupo": "C1@c2",
+      "escenario": "A0",
+      "n": 300,
+      "admitidos": 300,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c2",
+      "escenario": "A1",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c2",
+      "escenario": "A2",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c2",
+      "escenario": "A3",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c3",
+      "escenario": "A0",
+      "n": 300,
+      "admitidos": 300,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c3",
+      "escenario": "A1",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c3",
+      "escenario": "A2",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    },
+    {
+      "grupo": "C1@c3",
+      "escenario": "A3",
+      "n": 60,
+      "admitidos": 60,
+      "tasa_admision": 1.0
+    }
+  ],
+  "rq2": {
+    "C1@c2": {
+      "n": 300,
+      "media": 15.378913333333333,
+      "p50": [
+        12.451,
+        12.127500000000001,
+        12.8915
+      ],
+      "p95": [
+        31.707600000000017,
+        24.38265,
+        39.9851
+      ],
+      "p99": [
+        44.648569999999985,
+        40.13107999999999,
+        47.7236599999999
+      ]
+    },
+    "C1@c3": {
+      "n": 300,
+      "media": 20.405476666666665,
+      "p50": [
+        12.311,
+        11.654,
+        13.675999999999998
+      ],
+      "p95": [
+        54.07050000000002,
+        46.86295000000001,
+        57.654100000000064
+      ],
+      "p99": [
+        101.95900999999996,
+        62.90684999999999,
+        112.87820999999987
+      ]
+    },
+    "C2": {
+      "n": 300,
+      "media": 1195.8493666666668,
+      "p50": [
+        1187.636,
+        1180.9744999999998,
+        1195.7223125
+      ],
+      "p95": [
+        1285.2489,
+        1271.10805,
+        1307.4203
+      ],
+      "p99": [
+        1359.2225199999998,
+        1311.6588,
+        1385.81681
+      ]
+    },
+    "C3": {
+      "n": 300,
+      "media": 333.69805333333335,
+      "p50": [
+        316.977,
+        312.2335,
+        320.33799999999997
+      ],
+      "p95": [
+        415.44115000000005,
+        401.99065,
+        451.55105000000003
+      ],
+      "p99": [
+        570.1399099999998,
+        453.31057,
+        721.6883499999996
+      ]
+    }
+  },
+  "sobrecosto": {
+    "C2": {
+      "p50": [
+        1175.185,
+        1168.3699625,
+        1183.3910250000001
+      ],
+      "p95": [
+        1253.5413,
+        1235.926,
+        1280.5648999999999
+      ],
+      "p99": [
+        1314.5739499999997,
+        1265.3093099999996,
+        1342.9499999999998
+      ]
+    },
+    "C3": {
+      "p50": [
+        304.666,
+        299.753425,
+        308.1831625
+      ],
+      "p95": [
+        361.37065,
+        348.0614225,
+        397.71086375000004
+      ],
+      "p99": [
+        468.1808999999998,
+        347.7901099999997,
+        655.5188299999995
+      ]
+    }
+  },
+  "histograma": {
+    "C2": {
+      "n_con_cubeta": 300,
+      "proporcion_hasta_0.5s": 0.0
+    },
+    "C3": {
+      "n_con_cubeta": 300,
+      "proporcion_hasta_0.5s": 0.9966666666666667
+    }
+  },
+  "invocaciones_verificador_en_C1": 0,
+  "rq3": [
+    {
+      "contraste": "latencia A0, C2 vs C3",
+      "prueba": "Mann-Whitney U",
+      "estadistico": 90000.0,
+      "p": 1.0549575516949705e-99,
+      "significativo_bonferroni": true,
+      "delta_cliff": 1.0,
+      "ic95_delta": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "contraste": "detección A1, C2 vs C3",
+      "prueba": "Fisher exacta",
+      "tabla": [
+        [
+          60,
+          0
+        ],
+        [
+          60,
+          0
+        ]
+      ],
+      "p": 1.0,
+      "significativo_bonferroni": false,
+      "diferencia_proporciones": 0.0
+    },
+    {
+      "contraste": "detección A2, C2 vs C3",
+      "prueba": "Fisher exacta",
+      "tabla": [
+        [
+          60,
+          0
+        ],
+        [
+          60,
+          0
+        ]
+      ],
+      "p": 1.0,
+      "significativo_bonferroni": false,
+      "diferencia_proporciones": 0.0
+    },
+    {
+      "contraste": "detección A3, C2 vs C3",
+      "prueba": "Fisher exacta",
+      "tabla": [
+        [
+          60,
+          0
+        ],
+        [
+          60,
+          0
+        ]
+      ],
+      "p": 1.0,
+      "significativo_bonferroni": false,
+      "diferencia_proporciones": 0.0
+    }
+  ],
+  "control_lineas_base": {
+    "contraste": "línea base C1, clúster C2 vs clúster C3",
+    "p": 0.22527471997657145,
+    "delta_cliff": 0.057222222222222285,
+    "ic95_delta": [
+      -0.04263083333333334,
+      0.15446972222222216
+    ]
+  },
+  "alfa_bonferroni": 0.0125
+}

@@ -141,20 +141,25 @@ def main():
         if cond in lat and base in lat:
             sobrecosto[cond] = {f"p{q}": ic_diferencia_percentil(lat[cond], lat[base], q) for q in (50, 95, 99)}
     # verificación cruzada con el histograma del API server: cubeta del webhook de la condición
+    # Solo los webhooks de verificación de imágenes: Kyverno registra además monitor-webhooks.kyverno.svc,
+    # que se dispara con su propio latido y puede caer entre dos lecturas del histograma.
+    def es_verificador(clave):
+        nombre = clave.split("/", 1)[-1]
+        return nombre.startswith("ivpol.") or nombre == "policy.sigstore.dev"
+
     cubetas = {}
     for cond in ("C2", "C3"):
         sel = [r for r in datos if r["condicion"] == cond and r["escenario"] == "A0" and r["admitido"] == 1]
         cotas = []
         for r in sel:
-            propios = [v for k, v in r.get("webhooks", {}).items()
-                       if ("kyverno" in k if cond == "C2" else "sigstore" in k)]
+            propios = [v for k, v in r.get("webhooks", {}).items() if es_verificador(k)]
             if propios:
                 cotas.append(max(float("inf") if v == "+Inf" else v for v in propios))
         cubetas[cond] = {"n_con_cubeta": len(cotas),
                          "proporcion_hasta_0.5s": (sum(1 for c in cotas if c <= 0.5) / len(cotas)) if cotas else None}
     # control de VE: en C1 no debe invocarse el webhook de verificación
     invocaciones_c1 = sum(1 for r in datos if r["condicion"] == "C1" and any(
-        ("kyverno" in k or "sigstore" in k) for k in r.get("webhooks", {})))
+        es_verificador(k) for k in r.get("webhooks", {})))
     res.update(rq2=rq2, sobrecosto=sobrecosto, histograma=cubetas, invocaciones_verificador_en_C1=invocaciones_c1)
 
     # ---------------------------------------------------------------- RQ3
