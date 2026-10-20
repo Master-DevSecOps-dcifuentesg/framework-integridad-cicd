@@ -1,0 +1,426 @@
+{
+  "escenarios": {
+    "C1@c2 A0": {
+      "n": 300,
+      "p50": 12.451,
+      "p95": 31.707600000000017,
+      "max": 58.184
+    },
+    "C1@c2 A1": {
+      "n": 60,
+      "p50": 12.1375,
+      "p95": 35.8531,
+      "max": 101.448
+    },
+    "C1@c2 A2": {
+      "n": 60,
+      "p50": 12.3295,
+      "p95": 27.864799999999992,
+      "max": 35.674
+    },
+    "C1@c2 A3": {
+      "n": 60,
+      "p50": 12.2425,
+      "p95": 32.72109999999997,
+      "max": 59.699
+    },
+    "C1@c3 A0": {
+      "n": 300,
+      "p50": 12.311,
+      "p95": 54.07050000000002,
+      "max": 128.145
+    },
+    "C1@c3 A1": {
+      "n": 60,
+      "p50": 10.753499999999999,
+      "p95": 71.94439999999993,
+      "max": 100.323
+    },
+    "C1@c3 A2": {
+      "n": 60,
+      "p50": 12.693999999999999,
+      "p95": 41.127349999999964,
+      "max": 69.457
+    },
+    "C1@c3 A3": {
+      "n": 60,
+      "p50": 11.411999999999999,
+      "p95": 52.92915,
+      "max": 79.398
+    },
+    "C2 A0": {
+      "n": 300,
+      "p50": 1187.636,
+      "p95": 1285.2489,
+      "max": 1387.58
+    },
+    "C2 A1": {
+      "n": 60,
+      "p50": 538.2764999999999,
+      "p95": 598.0464499999998,
+      "max": 667.447
+    },
+    "C2 A2": {
+      "n": 60,
+      "p50": 762.133,
+      "p95": 853.3272499999999,
+      "max": 914.415
+    },
+    "C2 A3": {
+      "n": 60,
+      "p50": 1214.9575,
+      "p95": 1304.3391,
+      "max": 1333.776
+    },
+    "C3 A0": {
+      "n": 300,
+      "p50": 316.977,
+      "p95": 415.44115000000005,
+      "max": 765.976
+    },
+    "C3 A1": {
+      "n": 60,
+      "p50": 134.3075,
+      "p95": 210.94294999999994,
+      "max": 240.359
+    },
+    "C3 A2": {
+      "n": 60,
+      "p50": 317.2875,
+      "p95": 438.8202,
+      "max": 576.782
+    },
+    "C3 A3": {
+      "n": 60,
+      "p50": 317.474,
+      "p95": 403.58779999999996,
+      "max": 460.43
+    }
+  },
+  "cubetas_webhook": {
+    "C2 A0": {
+      "mutante ≤ 0.5": 300,
+      "validante ≤ 1.0": 85,
+      "validante ≤ 2.5": 215
+    },
+    "C2 A1": {
+      "mutante ≤ 0.5": 60,
+      "validante ≤ 0.5": 60
+    },
+    "C2 A2": {
+      "mutante ≤ 0.5": 60,
+      "validante ≤ 1.0": 60
+    },
+    "C2 A3": {
+      "mutante ≤ 0.5": 60,
+      "validante ≤ 1.0": 8,
+      "validante ≤ 2.5": 52
+    },
+    "C3 A0": {
+      "mutante ≤ 0.1": 286,
+      "mutante ≤ 0.5": 14,
+      "validante ≤ 0.5": 299,
+      "validante ≤ 1.0": 1
+    },
+    "C3 A1": {
+      "mutante ≤ 0.1": 58,
+      "mutante ≤ 0.5": 2,
+      "validante ≤ 0.1": 59,
+      "validante ≤ 0.5": 1
+    },
+    "C3 A2": {
+      "mutante ≤ 0.1": 56,
+      "mutante ≤ 0.5": 4,
+      "validante ≤ 0.5": 60
+    },
+    "C3 A3": {
+      "mutante ≤ 0.1": 60,
+      "validante ≤ 0.5": 60
+    }
+  },
+  "deriva_corrida1": {
+    "C1@c2": {
+      "spearman_rho": -0.032430166939793864,
+      "p": 0.5758142413768224,
+      "mediana_primera_mitad": 12.619499999999999,
+      "mediana_segunda_mitad": 12.2715
+    },
+    "C1@c3": {
+      "spearman_rho": 0.6311632233124796,
+      "p": 9.606838325819321e-35,
+      "mediana_primera_mitad": 10.697500000000002,
+      "mediana_segunda_mitad": 22.03
+    },
+    "C2": {
+      "spearman_rho": -0.1691601205746875,
+      "p": 0.0032936211462518336,
+      "mediana_primera_mitad": 1195.7735,
+      "mediana_segunda_mitad": 1183.5835000000002
+    },
+    "C3": {
+      "spearman_rho": 0.37788419871331896,
+      "p": 1.2832812095700758e-11,
+      "mediana_primera_mitad": 308.744,
+      "mediana_segunda_mitad": 333.19399999999996
+    }
+  },
+  "deriva_corrida2": {
+    "C1@c2": {
+      "spearman_rho": 0.04646234565091997,
+      "p": 0.4226542055388904,
+      "mediana_primera_mitad": 12.3615,
+      "mediana_segunda_mitad": 13.023
+    },
+    "C1@c3": {
+      "spearman_rho": 0.0740199829020373,
+      "p": 0.20108517670116977,
+      "mediana_primera_mitad": 13.7015,
+      "mediana_segunda_mitad": 13.9805
+    },
+    "C2": {
+      "spearman_rho": 0.15246702741141566,
+      "p": 0.008162700586183748,
+      "mediana_primera_mitad": 1185.7325,
+      "mediana_segunda_mitad": 1204.077
+    },
+    "C3": {
+      "spearman_rho": -0.02480138943781495,
+      "p": 0.6687638552309745,
+      "mediana_primera_mitad": 311.538,
+      "mediana_segunda_mitad": 310.68
+    }
+  },
+  "replica": {
+    "C1@c2": {
+      "p50": [
+        [
+          12.451,
+          12.127500000000001,
+          12.8915
+        ],
+        [
+          12.6155,
+          12.254,
+          13.077
+        ]
+      ],
+      "p95": [
+        [
+          31.707600000000017,
+          24.38265,
+          39.9851
+        ],
+        [
+          31.578950000000006,
+          28.29645000000001,
+          37.44185000000003
+        ]
+      ],
+      "mw_p": 0.37145780868938305,
+      "delta_cliff": -0.04217777777777776,
+      "dif_medianas_ms": 0.1645000000000003
+    },
+    "C1@c3": {
+      "p50": [
+        [
+          12.311,
+          11.6655,
+          13.652
+        ],
+        [
+          13.901,
+          13.4005,
+          14.82355
+        ]
+      ],
+      "p95": [
+        [
+          54.07050000000002,
+          46.86295000000001,
+          57.654100000000064
+        ],
+        [
+          33.37145000000001,
+          29.434,
+          40.900250000000014
+        ]
+      ],
+      "mw_p": 0.00023214217740555277,
+      "delta_cliff": -0.1736888888888889,
+      "dif_medianas_ms": 1.5899999999999999
+    },
+    "C2": {
+      "p50": [
+        [
+          1187.636,
+          1181.004,
+          1195.8035
+        ],
+        [
+          1193.4465,
+          1186.94,
+          1204.262
+        ]
+      ],
+      "p95": [
+        [
+          1285.2489,
+          1271.10805,
+          1307.4203
+        ],
+        [
+          1279.5823,
+          1271.63895,
+          1301.3598
+        ]
+      ],
+      "mw_p": 0.07439212015719805,
+      "delta_cliff": -0.08418888888888887,
+      "dif_medianas_ms": 5.810500000000047
+    },
+    "C3": {
+      "p50": [
+        [
+          316.977,
+          312.2335,
+          320.615
+        ],
+        [
+          311.443,
+          308.32435,
+          314.466
+        ]
+      ],
+      "p95": [
+        [
+          415.44115000000005,
+          402.0597000000001,
+          451.55105000000003
+        ],
+        [
+          385.99055000000004,
+          372.26124999999996,
+          422.1162500000001
+        ]
+      ],
+      "mw_p": 0.005193973968173412,
+      "delta_cliff": 0.13186666666666658,
+      "dif_medianas_ms": -5.533999999999992
+    },
+    "combinada": {
+      "C2 A1": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C2 A2": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C2 A3": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C2 A0 falsos positivos": {
+        "n": 600,
+        "fp": 0,
+        "cota_superior_95": 0.004489249110987508
+      },
+      "C3 A1": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C3 A2": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C3 A3": {
+        "n": 120,
+        "detectados": 120,
+        "cota_inferior_95": 0.9779497113990575,
+        "p_binomial_mayor_que_0.95": 0.0021224263786981594
+      },
+      "C3 A0 falsos positivos": {
+        "n": 600,
+        "fp": 0,
+        "cota_superior_95": 0.004489249110987508
+      }
+    }
+  },
+  "newcombe": {
+    "A1": {
+      "diferencia": 0.0,
+      "ic95": [
+        -0.06017393047793307,
+        0.06017393047793307
+      ]
+    },
+    "A2": {
+      "diferencia": 0.0,
+      "ic95": [
+        -0.06017393047793307,
+        0.06017393047793307
+      ]
+    },
+    "A3": {
+      "diferencia": 0.0,
+      "ic95": [
+        -0.06017393047793307,
+        0.06017393047793307
+      ]
+    }
+  },
+  "mensajes": {
+    "C2 A1": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-verify-images-slsa\" denied the request: Policy verify-images-slsa failed: la imagen no está firmada por la identidad autorizada"
+    },
+    "C2 A2": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-verify-images-slsa\" denied the request: Policy verify-images-slsa failed: la imagen no está firmada por la identidad autorizada"
+    },
+    "C2 A3": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-verify-images-slsa\" denied the request: Policy verify-images-slsa failed: falta la atestación de procedencia SLSA v1.0 firmada por la identidad autorizada"
+    },
+    "C3 A1": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"policy.sigstore.dev\" denied the request: validation failed: failed policy: verify-images-slsa: spec.containers[0].image\n983902695777.dkr.ecr.us-east-2.amazonaws.com/app-referencia:<etiqueta>@sha256:… attestation keyless validation failed for authority constructor for 983902695777.dkr.ecr.us-east-2.amazonaws.com/app-referencia@sha256:…: no valid bundles exist in registry"
+    },
+    "C3 A2": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"policy.sigstore.dev\" denied the request: validation failed: failed policy: verify-images-slsa: spec.containers[0].image\n983902695777.dkr.ecr.us-east-2.amazonaws.com/app-referencia:<etiqueta>@sha256:… attestation keyless validation failed for authority constructor for 983902695777.dkr.ecr.us-east-2.amazonaws.com/app-referencia@sha256:…: no matching attestations: failed to verify certificate identity: no matching CertificateIdentity found, last error: expected SAN value \"https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/.github/workflows/firma-procedenc"
+    },
+    "C3 A3": {
+      "plantillas": 1,
+      "ejemplo": "admission webhook \"policy.sigstore.dev\" denied the request: validation failed: failed policy: verify-images-slsa: spec.containers[0].image\n983902695777.dkr.ecr.us-east-2.amazonaws.com/app-referencia:<etiqueta>@sha256:… no matching attestations with type https://slsa.dev/provenance/v1, checked the following predicateTypes: \"https://sigstore.dev/cosign/sign/v1\""
+    }
+  },
+  "a0_mutado_al_resumen": {
+    "C2": 300,
+    "C3": 300
+  },
+  "variantes_a3": {
+    "C1": {
+      "a3 admitido=1": 60,
+      "a3m admitido=1": 60
+    },
+    "C2": {
+      "a3 admitido=0": 30,
+      "a3m admitido=0": 30
+    },
+    "C3": {
+      "a3m admitido=0": 30,
+      "a3 admitido=0": 30
+    }
+  }
+}
