@@ -104,3 +104,26 @@ de incidencias y hallazgos continúa la de esa bitácora.
   `monitor-webhooks.kyverno.svc`, que Kyverno dispara con su propio latido y que cayó entre dos lecturas
   del histograma (latencias de ≈ 11 ms, imagen sin mutar). El control se restringe a los webhooks de
   verificación (`ivpol.*`, `policy.sigstore.dev`): 0 invocaciones.
+
+---
+
+## 2026-10-20 — Réplica `corrida-2` (semilla 5; orden invertido c3 → c2)
+
+Réplica con el orden de clústeres invertido para contrabalancear el orden (protocolo §4.6). Se reporta
+aparte; el análisis confirmatorio es `corrida-1`. 2000 peticiones, 0 exclusiones, 0 invocaciones del
+verificador en C1.
+
+| Medida | corrida-1 (c2 → c3) | corrida-2 (c3 → c2) |
+|---|---|---|
+| Detección A1/A2/A3, C2 y C3 | 60/60 cada una | 60/60 cada una |
+| Falsos positivos A0, C2 y C3 | 0/300 | 0/300 |
+| C2 p50 / p95 / p99 (ms) | 1187,6 / 1285,2 / 1359,2 | 1193,4 / 1279,6 / 1353,3 |
+| C3 p50 / p95 / p99 (ms) | 317,0 / 415,4 / 570,1 | 311,4 / 386,0 / 454,8 |
+| Δp95 frente a C1 (C2 / C3) | 1253,5 / 361,4 | 1248,0 / 352,6 |
+| C2 vs C3 (A0): δ de Cliff | 1,000 | 1,000 |
+| C1@c2 vs C1@c3: p, δ | 0,23; 0,06 | 9,8·10⁻⁶; −0,21 |
+
+- **`hallazgo` H25 — Sin efecto apreciable del orden.** Los IC95 % de p50 y p95 de cada condición se
+  solapan entre corridas; las conclusiones de RQ1–RQ3 no cambian. La diferencia entre líneas base C1 de
+  los clústeres reaparece en esta corrida (≈ 1 ms en la mediana, como en el piloto, H24): confirma que la
+  sobrecarga debe calcularse contra el C1 del mismo clúster.
