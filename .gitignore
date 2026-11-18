@@ -47,3 +47,5 @@ lab/policy-controller/*.generada.yaml
 *.plan
 infra/.trust/
 infra/politicas/*.generada.yaml
+docs/diagramas/render-figuras-marco.sh
+docs/diagramas/figuras_marco.py
