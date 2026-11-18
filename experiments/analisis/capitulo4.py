@@ -34,7 +34,15 @@ COLOR = {"C1@c2": "#9e9e9e", "C1@c3": "#616161", "C1": "#8d8d8d", "C2": "#1565C0
 NOMBRE = {"C1@c2": "C1 (clúster de C2)", "C1@c3": "C1 (clúster de C3)", "C1": "C1 · Sin verificación",
           "C2": "C2 · Kyverno", "C3": "C3 · Policy-Controller"}
 ESCENARIO = {"A0": "A0 · Legítimo", "A1": "A1 · Reescritura", "A2": "A2 · Suplantación", "A3": "A3 · Adulteración"}
-coma = FuncFormatter(lambda v, _: f"{v:g}".replace(".", ","))
+
+
+def numero(v, decimales=None):
+    """Formato del documento: punto como separador de miles y coma decimal (1.285,2)."""
+    t = f"{v:,.{decimales}f}" if decimales is not None else (f"{v:,.0f}" if abs(v) >= 1000 else f"{v:g}")
+    return t.replace(",", "§").replace(".", ",").replace("§", ".")
+
+
+coma = FuncFormatter(lambda v, _: numero(v))
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False})
 
 
@@ -61,7 +69,7 @@ def fig_deteccion(d, salida):
             ax1.errorbar(i + desp[g], k / n, yerr=[[max(0, k / n - lo)], [max(0, hi - k / n)]], fmt="o", color=COLOR[g],
                          capsize=3, label=NOMBRE[g] if i == 0 else None)
     ax1.axhline(0.95, color="#B71C1C", lw=0.8, ls="--")
-    ax1.text(-0.45, 0.95, "95 %", color="#B71C1C", va="bottom", ha="left", fontsize=8)
+    ax1.text(-0.42, 0.93, "95 %", color="#B71C1C", va="top", ha="left", fontsize=8)
     ax1.set_xticks(range(3), [ESCENARIO[e] for e in ("A1", "A2", "A3")])
     ax1.set_ylabel("Tasa de detección (rechazo)"); ax1.set_ylim(-0.05, 1.08); ax1.yaxis.set_major_formatter(coma)
     ax1.set_title("Ataques (n = 60 por celda)", fontsize=9); ax1.legend(fontsize=7.5, loc="center right")
@@ -83,7 +91,7 @@ def fig_ecdf(d, salida):
     for g in ("C1@c2", "C1@c3", "C2", "C3"):
         x = np.sort([r["latencia_ms"] for r in d if grupo(r) == g and r["escenario"] == "A0"])
         ax.step(x, np.arange(1, len(x) + 1) / len(x), where="post", color=COLOR[g], ls=estilo[g], lw=1.4,
-                label=f"{NOMBRE[g]}: p95 = {np.percentile(x, 95):.0f} ms".replace(".", ","))
+                label=f"{NOMBRE[g]}: p95 = {numero(np.percentile(x, 95), 0)} ms")
     ax.axvline(500, color="#B71C1C", lw=0.9, ls="--"); ax.text(520, 0.04, "umbral RNF1\np95 < 500 ms", color="#B71C1C", fontsize=8)
     ax.axhline(0.95, color="#555", lw=0.6, alpha=0.6); ax.text(9, 0.955, "p95", fontsize=7.5, color="#555", va="bottom")
     ax.set_xscale("log"); ax.xaxis.set_major_formatter(coma); ax.yaxis.set_major_formatter(coma)
