@@ -84,7 +84,7 @@ scripts/           Laboratorio (lab-*), AWS (aws-*) y exportación de figuras
 | **F2** — Diseño del artefacto y protocolo experimental | OE2 | ✅ Completada |
 | **F3** — Implementación del framework | OE3 | ✅ Completada |
 | **F4** — Ejecución del protocolo experimental | OE4 | ✅ Completada |
-| **F5** — Síntesis, documentación y validación | — | 🟡 En revisión del director |
+| **F5** — Síntesis, documentación y validación | — | ✅ Completada |
 
 El seguimiento detallado vive en el
 [tablero del proyecto](https://github.com/orgs/Master-DevSecOps-dcifuentesg/projects/1) y en las
