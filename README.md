@@ -7,6 +7,7 @@ Cloud-native: Diseño, Implementación y Evaluación"**.
 - **Director:** Jairo Hernán Aponte Melo
 - **Programa:** Maestría en Ingeniería de Sistemas y Computación — Universidad Nacional de Colombia
 - **Línea:** Ingeniería de Software
+- **Grupo:** ColSWE - Colectivo de Investigación en Ingeniería de Software
 - **Metodología:** Design Science Research (Hevner et al., Peffers et al.)
 
 ## Qué es esto
@@ -15,8 +16,21 @@ Un framework que integra **SLSA provenance v1.0** + **atestaciones in-toto/DSSE*
 Sigstore**, aplicado mediante **controladores de admisión de Kubernetes**, evaluado empíricamente en un
 estudio experimental controlado.
 
-Este repositorio contiene el artefacto reproducible: arquitectura, políticas de admisión, pipeline de
-referencia, protocolo experimental y —al cierre del trabajo— el dataset de experimentos.
+Este repositorio contiene el artefacto reproducible: diseño, laboratorio local, infraestructura en AWS,
+políticas de admisión, pipeline de referencia, instrumentación, conjunto de datos y análisis.
+Para replicar el estudio, ver la [guía de replicación](docs/replicacion.md).
+
+## Resultados
+
+| | C2 · Kyverno 1.19.1 | C3 · Policy-Controller 0.13.1 |
+|--|--|--|
+| Detección A1 / A2 / A3 | 60/60 cada uno (cota inferior 95 %: 0,957) | 60/60 cada uno (cota inferior 95 %: 0,957) |
+| Falsos positivos A0 | 0/300 (cota superior 95 %: 0,89 %) | 0/300 (cota superior 95 %: 0,89 %) |
+| Sobrecosto de admisión Δp95 | 1.254 ms — no cumple p95 < 500 ms | 361 ms — cumple |
+
+La condición sin verificación (C1) admitió los 360 ataques. Una réplica con el orden de clústeres invertido
+reprodujo los resultados. La diferencia de latencia se debe a que Kyverno reinicializa su cliente TUF en cada
+verificación ([bitácora de Fase 4](docs/fase-4/bitacora.md), H22). Detalle: `experiments/resultados/`.
 
 ## Preguntas de investigación
 
@@ -40,15 +54,26 @@ Adicionalmente: tasa de falsos positivos < 1 %.
 
 ```
 docs/
-  fase-2/       Entregable F2 — diseño del artefacto y protocolo experimental
-  diagramas/    Fuentes Mermaid (.mmd) y exportaciones PNG de las figuras
-policies/
-  kyverno/            ClusterPolicy verifyImages (condición C2)
-  policy-controller/  ClusterImagePolicy (condición C3)
-  testdata/           Manifiestos de prueba: A0 legítimo y ataques A1/A2/A3
+  fase-2/          Diseño del artefacto y protocolo experimental (especificación inicial)
+  fase-3/          Bitácora de implementación: decisiones, incidencias (I*) y hallazgos (H*)
+  fase-4/          Bitácora de experimentación
+  diagramas/       Fuentes de las figuras (Mermaid y matplotlib) y sus exportaciones
+  replicacion.md   Guía de replicación en tres niveles
+app/               Aplicación de referencia de los escenarios
+lab/               Laboratorio local en kind: clústeres, Sigstore, registro, controladores y políticas
+infra/
+  base/            Terraform permanente: VPC, ECR, DNS y EC2 de Sigstore
+  sesion/          Terraform efímero: clústeres EKS de C2 y C3
+  sigstore/        Instancia de Sigstore en AWS (k3s, TUF persistente, Caddy)
+  politicas/       Políticas y valores de Helm de C2 y C3 usados en el experimento
+policies/          Especificación de políticas de la Fase 2 (superada por lab/ e infra/politicas/)
 experiments/
-  protocolo/    Instrumentación y datasets (Fase 4)
-scripts/        Utilidades de build, exportación de diagramas y análisis
+  medicion/        Cliente de medición (Job en el clúster) y RBAC
+  datos/           Conjunto de datos JSONL de pilotos y corridas
+  analisis/        Análisis estadístico y figuras (contenedor fijado)
+  resultados/      Informes y figuras generados
+scripts/           Laboratorio (lab-*), AWS (aws-*) y exportación de figuras
+.github/workflows/ Pipeline de referencia: construcción, firma y procedencia, escenario A2
 ```
 
 ## Estado por fase
@@ -56,17 +81,17 @@ scripts/        Utilidades de build, exportación de diagramas y análisis
 | Fase | Objetivo | Estado |
 |------|----------|--------|
 | **F1** — Fundamentación y revisión de literatura | OE1 | ✅ Completada |
-| **F2** — Diseño del artefacto y protocolo experimental | OE2 | 🟡 En curso |
-| **F3** — Implementación del framework | OE3 | ⬜ Pendiente |
-| **F4** — Ejecución del protocolo experimental | OE4 | ⬜ Pendiente |
-| **F5** — Síntesis, documentación y validación | — | ⬜ Pendiente |
+| **F2** — Diseño del artefacto y protocolo experimental | OE2 | ✅ Completada |
+| **F3** — Implementación del framework | OE3 | ✅ Completada |
+| **F4** — Ejecución del protocolo experimental | OE4 | ✅ Completada |
+| **F5** — Síntesis, documentación y validación | — | 🟡 En revisión del director |
 
 El seguimiento detallado vive en el
 [tablero del proyecto](https://github.com/orgs/Master-DevSecOps-dcifuentesg/projects/1) y en las
 [issues](https://github.com/Master-DevSecOps-dcifuentesg/framework-integridad-cicd/issues), organizadas
 por fase (`Fase N`), tipo (`type: *`) y milestone (`F1`–`F5`).
 
-## Entregable F2 (actual)
+## Documentos de diseño (F2)
 
 | Documento | Contenido |
 |-----------|-----------|
